@@ -52,6 +52,7 @@ const ENTRY_KINDS = {
   affirmation: { field: "affirmationItems", shared: true, doc: "affirmations", legacy: () => [] },
   pray: { field: "prayItems", shared: true, doc: "pray", legacy: () => [] },
   why: { field: "whyItems", shared: true, doc: "why", legacy: () => [] },
+  imprint: { field: "imprintItems", shared: true, doc: "imprint", legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
@@ -62,6 +63,7 @@ const entryState = {
   affirmation: { items: [], editing: false, draft: [] },
   pray: { items: [], editing: false, draft: [] },
   why: { items: [], editing: false, draft: [] },
+  imprint: { items: [], editing: false, draft: [] },
   lesson: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
@@ -189,11 +191,10 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), lesson: $("#lesson-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), lesson: $("#lesson-list") },
-  entryEmpty: { gratitude: $("#gratitude-empty"), release: $("#release-empty"), affirmation: $("#affirm-empty"), pray: $("#pray-empty"), why: $("#why-empty"), lesson: $("#lesson-empty") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), lesson: $("#lesson-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), lesson: $("#lesson-list") },
   questionList: $("#question-list"),
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), lesson: $("#lesson-edit") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), lesson: $("#lesson-edit") },
   lessons: $("#lessons"),
   lessonsList: $("#lessons-list"),
   lessonsEmpty: $("#lessons-empty"),
@@ -682,7 +683,6 @@ function renderEntries(kind) {
     list.append(row);
     fitEntryInput(input);
   });
-  els.entryEmpty[kind].hidden = items.length > 0;
 }
 
 
@@ -1040,7 +1040,7 @@ function renderSubmitState() {
 // The pre-performance blueprint (the tasks) is not touched.
 els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
-  if (!window.confirm("Clear? Gratitude, letting go, the why, affirmations, prayers and the rating will be removed. Your blueprint tasks are kept.")) return;
+  if (!window.confirm("Clear? Gratitude, letting go, the why, affirmations, prayers, imprint and the rating will be removed. Your blueprint tasks are kept.")) return;
   for (const kind of Object.keys(ENTRY_KINDS)) {
     const s = entryState[kind];
     s.editing = false;
