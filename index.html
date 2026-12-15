@@ -128,7 +128,7 @@
       </section>
 
       <!-- 2. Gratitude (full width) -->
-        <section class="card day-lockable entry-card" style="--card-c: #A78BFA; --title-c: #C4B5FD" aria-labelledby="gratitude-title">
+        <section class="card day-lockable entry-card" style="--card-c: #C4B5FD; --title-c: #DDD6FE" aria-labelledby="gratitude-title">
           <div class="card-head">
             <div>
               <div class="card-title-row">
@@ -157,7 +157,7 @@
         </section>
 
         <!-- 3. Let it go -->
-        <section class="card day-lockable entry-card" style="--card-c: #60A5FA; --title-c: #93C5FD" aria-labelledby="release-title">
+        <section class="card day-lockable entry-card" style="--card-c: #93C5FD; --title-c: #BFDBFE" aria-labelledby="release-title">
           <div class="card-head">
             <div>
               <div class="card-title-row">
@@ -184,8 +184,33 @@
             <p id="release-empty" class="muted small">Each thing you let go of will appear here.</p>
           </div>
         </section>
+      <!-- The Why: a saved list you write once. No mic: you read it out yourself. -->
+      <section class="card day-lockable entry-card" style="--card-c: #F9A8D4; --title-c: #FBCFE8" aria-labelledby="why-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="why-title" class="card-title">My Why</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="why-edit" aria-label="Edit the why" title="Edit the why">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">Write your reasons why, once, and save them. You read them out yourself.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="why-input" class="input" type="text" maxlength="500" placeholder="Write your why, then press Enter" aria-label="New why" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">Your why</h3>
+          <ul id="why-list" class="numbered-list star-list"></ul>
+          <p id="why-empty" class="muted small">Each why you save will appear here.</p>
+        </div>
+      </section>
+
       <!-- Affirmations: a saved list you write once. No mic: you read it out yourself. -->
-      <section class="card day-lockable entry-card" style="--card-c: #34D399; --title-c: #86EFAC" aria-labelledby="affirm-title">
+      <section class="card day-lockable entry-card" style="--card-c: #86EFAC; --title-c: #BBF7D0" aria-labelledby="affirm-title">
         <div class="card-head">
           <div>
             <div class="card-title-row">
@@ -333,15 +358,15 @@
         </div>
       </section>
 
-      <!-- Questionnaire: reflective questions, answered in writing for the day -->
-      <section class="card day-lockable entry-card" style="--card-c: #2DD4BF; --title-c: #A5F3FC" aria-labelledby="questions-title" hidden>
+      <!-- Questionnaire: reflective questions to think about during the day. Only shown, nothing to write or say. -->
+      <section class="card entry-card" style="--card-c: #2DD4BF; --title-c: #A5F3FC" aria-labelledby="questions-title">
         <div class="card-head">
           <div>
-            <h2 id="questions-title" class="card-title">Questionnaire</h2>
-            <p class="card-sub">Answer in writing. One line is enough.</p>
+            <h2 id="questions-title" class="card-title">Reflection</h2>
+            <p class="card-sub">Be honest with yourself. Think about these during the day.</p>
           </div>
         </div>
-        <ol class="question-list" id="question-list"></ol>
+        <ol class="numbered-list star-list question-list" id="question-list"></ol>
       </section>
 
       <!-- 5. Rate the day -->

@@ -51,6 +51,7 @@ const ENTRY_KINDS = {
   // Affirmations are one saved list for every day (shared), not a list per day.
   affirmation: { field: "affirmationItems", shared: true, doc: "affirmations", legacy: () => [] },
   pray: { field: "prayItems", shared: true, doc: "pray", legacy: () => [] },
+  why: { field: "whyItems", shared: true, doc: "why", legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
@@ -60,6 +61,7 @@ const entryState = {
   release: { items: [], editing: false, draft: [] },
   affirmation: { items: [], editing: false, draft: [] },
   pray: { items: [], editing: false, draft: [] },
+  why: { items: [], editing: false, draft: [] },
   lesson: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
@@ -187,11 +189,11 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), lesson: $("#lesson-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), lesson: $("#lesson-list") },
-  entryEmpty: { gratitude: $("#gratitude-empty"), release: $("#release-empty"), affirmation: $("#affirm-empty"), pray: $("#pray-empty"), lesson: $("#lesson-empty") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), lesson: $("#lesson-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), lesson: $("#lesson-list") },
+  entryEmpty: { gratitude: $("#gratitude-empty"), release: $("#release-empty"), affirmation: $("#affirm-empty"), pray: $("#pray-empty"), why: $("#why-empty"), lesson: $("#lesson-empty") },
   questionList: $("#question-list"),
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), lesson: $("#lesson-edit") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), lesson: $("#lesson-edit") },
   lessons: $("#lessons"),
   lessonsList: $("#lessons-list"),
   lessonsEmpty: $("#lessons-empty"),
@@ -498,53 +500,18 @@ function subscribeDay() {
   }, err => toast("Could not load this page: " + err.message, 5000));
 }
 
-/* Questionnaire: reflective questions, each answered in writing for the day. Saved as questionAnswers on the day. */
+/* Questionnaire: reflective questions to think about during the day. No writing or speaking; they are only shown. */
 const QUESTIONS = [
-  { id: "7", text: "Did I keep my promises to myself today?" },
+  { id: "7", text: "Did I keep my promises to myself?" },
   { id: "8", text: "What could I have done better today?" },
   { id: "9", text: "What am I avoiding that I need to confront?" },
-  { id: "10", text: "Did I take care of my body, mind, heart and soul today?" },
-  { id: "11", text: "Did I live according to my values today?" },
-  { id: "12", text: "Did I make someone's life better today?" },
-  { id: "13", text: "Did I move closer to the person I want to become?" }
+  { id: "13", text: "Am I becoming the person I want to be?" },
+  { id: "12", text: "Did I make someone's life better today?" }
 ];
-let questionsKey = null;   // the day the questions were last drawn for
-
 function renderQuestions() {
   const list = els.questionList;
-  // Do not redraw while the user is typing in one of the answers.
-  if (list.contains(document.activeElement) && questionsKey === viewKey) return;
-  questionsKey = viewKey;
-  const answers = dayData.questionAnswers || {};
   list.innerHTML = "";
-  for (const q of QUESTIONS) {
-    const box = el("textarea", {
-      class: "input entry-input", rows: 1, maxlength: 500, "aria-label": q.text, "data-q": q.id,
-      oninput: e => fitEntryInput(e.target),
-      onblur: saveAnswer
-    });
-    box.value = answers[q.id] || "";
-    box.readOnly = isLockedDay();
-    list.append(el("li", {}, el("label", { class: "q-text", text: q.text }), box));
-  }
-  list.querySelectorAll("textarea").forEach(fitEntryInput);
-}
-
-async function saveAnswer(e) {
-  if (!user || isLockedDay()) return;
-  const box = e.target;
-  const id = box.dataset.q;
-  const v = tidyText(box.value);
-  box.value = v;
-  const current = dayData.questionAnswers || {};
-  if ((current[id] || "") === v) return;
-  const answers = { ...current, [id]: v };   // empty text is stored as "", so a cleared answer is saved too
-  dayData = { ...dayData, questionAnswers: answers };
-  try {
-    await setDoc(dayRef(user.uid, viewKey), { questionAnswers: answers, updatedAt: serverTimestamp() }, { merge: true });
-  } catch (err) {
-    toast("Could not save answer: " + err.message, 4000);
-  }
+  for (const q of QUESTIONS) list.append(el("li", { class: "q-text", text: q.text }));
 }
 
 function applyDay() {
@@ -1073,7 +1040,7 @@ function renderSubmitState() {
 // The pre-performance blueprint (the tasks) is not touched.
 els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
-  if (!window.confirm("Clear? Gratitude, letting go, affirmations, prayers and the rating will be removed. Your blueprint tasks are kept.")) return;
+  if (!window.confirm("Clear? Gratitude, letting go, the why, affirmations, prayers and the rating will be removed. Your blueprint tasks are kept.")) return;
   for (const kind of Object.keys(ENTRY_KINDS)) {
     const s = entryState[kind];
     s.editing = false;

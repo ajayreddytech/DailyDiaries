@@ -1609,14 +1609,21 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
 
 /* Phones: the edit and mic buttons sit in the top right corner; the title keeps clear of them. */
 @media (max-width: 680px) {
-  .card-title-row:has(.mic-btn) { position: relative; }
-  .card-title-row:has(.mic-btn) > .card-title { padding-right: 100px; }
-  .card-title-row:has(.mic-btn) > .card-tools { position: absolute; top: -10px; right: -6px; margin: 0; }
+  .card-title-row:has(.card-tools) { position: relative; }
+  .card-title-row:has(.card-tools) > .card-title { padding-right: 100px; }
+  .card-title-row:has(.card-tools) > .card-tools { position: absolute; top: -10px; right: -6px; margin: 0; }
 }
 
-/* Phones: the four writing cards (Gratitude, Let It Go, Affirmations, Pray) are a little wider, for room beside the buttons. */
+/* Phones: every card title is a little smaller (all cards share the .card-title size, so they match). */
+/* Phones: the edit and mic buttons on the card titles are a little smaller too. */
 @media (max-width: 680px) {
-  .card.day-lockable { margin-left: -8px; margin-right: -8px; }
+  .card-title { font-size: 1.15rem; }
+  .bucket-title, .bucket-current { font-size: 1.15rem; }
+  .task-text { font-size: 0.95rem; }
+  .card-tools .entry-edit-btn,
+  .card-tools .mic-btn { width: 36px; height: 36px; }
+  .card-tools .entry-edit-btn svg,
+  .card-tools .mic-btn svg { width: 16px; height: 16px; }
 }
 
 /* Phones: the Manage description sits on one line. */
@@ -1653,9 +1660,10 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
 }
 .card.entry-card .input:focus { border-color: var(--card-c); }
 
-/* Questionnaire: each question with its answer box underneath. */
-.question-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.question-list li { display: grid; gap: 6px; }
-.q-text { font-weight: 600; color: var(--text); font-size: 0.95rem; line-height: 1.4; }
-.question-list textarea.entry-input { height: auto; min-height: 0; resize: none; line-height: 1.5; padding: 10px 12px; overflow: hidden; }
+/* Questionnaire: the questions use the same star list as the entries (star in the card colour). */
+.question-list li.q-text { font-weight: 500; color: #A9CDD4; font-size: 0.95rem; line-height: 1.5; }
+/* Phones: the questions are slightly smaller so each one fits on a single line. */
+@media (max-width: 680px) {
+  .question-list li.q-text { font-size: 0.84rem; white-space: nowrap; }
+}
 
