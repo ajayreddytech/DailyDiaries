@@ -97,6 +97,7 @@
           </button>
           <div id="user-menu-pop" class="user-pop" role="menu" hidden>
             <button type="button" class="user-pop-item" id="open-stars" role="menuitem">My Stars</button>
+            <button type="button" class="user-pop-item" id="open-lessons" role="menuitem">Lessons</button>
             <button type="button" class="user-pop-item" id="signout" role="menuitem">Sign out</button>
           </div>
         </div>
@@ -113,14 +114,13 @@
 
       <!-- Page code: centred at the top of the screen -->
       <div class="page-code" aria-live="polite">
-        <span id="save-status" class="save-status">All changes saved</span>
         <span id="submitted-badge" class="page-flag" hidden>Submitted</span>
       </div>
       <p id="day-lock-note" class="lock-note" hidden></p>
 
       <!-- 1. Quote of the day -->
       <section class="quote-plain" aria-labelledby="quote-title">
-        <h2 id="quote-title" class="quote-label">Quote of the day</h2>
+        <h2 id="quote-title" class="quote-label" hidden>Quote of the day</h2>
         <blockquote class="quote">
           <p id="quote-text"></p>
           <footer id="quote-author"></footer>
@@ -128,11 +128,11 @@
       </section>
 
       <!-- 2. Gratitude (full width) -->
-        <section class="card day-lockable" aria-labelledby="gratitude-title">
+        <section class="card day-lockable entry-card" style="--card-c: #A78BFA; --title-c: #C4B5FD" aria-labelledby="gratitude-title">
           <div class="card-head">
             <div>
               <div class="card-title-row">
-              <h2 id="gratitude-title" class="card-title">Gratitude</h2>
+              <h2 id="gratitude-title" class="card-title">Practice limitless gratitude&nbsp;&amp;&nbsp;humility</h2>
               <div class="card-tools">
             <button type="button" class="icon-btn entry-edit-btn" id="gratitude-edit" aria-label="Edit entries" title="Edit entries">
               <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
@@ -142,12 +142,12 @@
             </button>
             </div>
             </div>
-              <p class="card-sub">What am I grateful for today? Name each person, moment or blessing that made the day better, and say why it matters. Start each one with "I'm grateful to..." and it will be starred for you.</p>
+              <p class="card-sub">What am I grateful for today? Start each one with "I'm grateful to..."</p>
             </div>
           </div>
           <!-- Hidden dictation buffer: the mic writes here, then the text is tidied and added as an entry. -->
-          <div class="entry-input-row" hidden>
-            <input id="gratitude-input" class="input" type="text" spellcheck="true" lang="en" tabindex="-1" aria-hidden="true" maxlength="500" />
+          <div class="entry-input-row">
+            <input id="gratitude-input" class="input" type="text" spellcheck="true" lang="en" maxlength="500" placeholder="Write it, then press Enter" aria-label="New gratitude" />
           </div>
           <div class="numbered-wrap">
             <h3 class="mini-title">Your entries</h3>
@@ -157,11 +157,11 @@
         </section>
 
         <!-- 3. Let it go -->
-        <section class="card day-lockable" aria-labelledby="release-title">
+        <section class="card day-lockable entry-card" style="--card-c: #60A5FA; --title-c: #93C5FD" aria-labelledby="release-title">
           <div class="card-head">
             <div>
               <div class="card-title-row">
-              <h2 id="release-title" class="card-title">Let It Go</h2>
+              <h2 id="release-title" class="card-title">Let It Go !</h2>
               <div class="card-tools">
             <button type="button" class="icon-btn entry-edit-btn" id="release-edit" aria-label="Edit entries" title="Edit entries">
               <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
@@ -171,12 +171,12 @@
             </button>
             </div>
             </div>
-              <p class="card-sub">Frustrations, disappointments, resentments, suppressed hurts, unresolved relationships. Write them out, then let them go.</p>
+              <p class="card-sub">Write out what you are holding on to, then let it go.</p>
             </div>
           </div>
           <!-- Hidden dictation buffer: the mic writes here, then the text is tidied and added as an entry. -->
-          <div class="entry-input-row" hidden>
-            <input id="release-input" class="input" type="text" spellcheck="true" lang="en" tabindex="-1" aria-hidden="true" maxlength="500" />
+          <div class="entry-input-row">
+            <input id="release-input" class="input" type="text" spellcheck="true" lang="en" maxlength="500" placeholder="Write it, then press Enter" aria-label="New entry to let go" />
           </div>
           <div class="numbered-wrap">
             <h3 class="mini-title">Your entries</h3>
@@ -184,6 +184,56 @@
             <p id="release-empty" class="muted small">Each thing you let go of will appear here.</p>
           </div>
         </section>
+      <!-- Affirmations: a saved list you write once. No mic: you read it out yourself. -->
+      <section class="card day-lockable entry-card" style="--card-c: #34D399; --title-c: #86EFAC" aria-labelledby="affirm-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="affirm-title" class="card-title">Affirmations to rock my day</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="affirm-edit" aria-label="Edit affirmations" title="Edit affirmations">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">Write your affirmations once and save them. You read them out yourself.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="affirm-input" class="input" type="text" maxlength="500" placeholder="Write an affirmation, then press Enter" aria-label="New affirmation" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">Your affirmations</h3>
+          <ul id="affirm-list" class="numbered-list star-list"></ul>
+          <p id="affirm-empty" class="muted small">Each affirmation you save will appear here.</p>
+        </div>
+      </section>
+
+      <!-- Pray: a saved list you write once. No mic: you read it out yourself. -->
+      <section class="card day-lockable entry-card" style="--card-c: #F5C26B; --title-c: #FDE68A" aria-labelledby="pray-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="pray-title" class="card-title">Pray for the divine help</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="pray-edit" aria-label="Edit pray" title="Edit pray">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">Write your prayers once and save them. You read them out yourself.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="pray-input" class="input" type="text" maxlength="500" placeholder="Write a prayer, then press Enter" aria-label="New pray" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">Your pray</h3>
+          <ul id="pray-list" class="numbered-list star-list"></ul>
+          <p id="pray-empty" class="muted small">Each prayer you save will appear here.</p>
+        </div>
+      </section>
+
       <!-- 4. Pre-performance blueprint: dump -> prioritise -> buckets -->
       <section class="card" id="blueprint-card" aria-labelledby="blueprint-title">
         <div class="card-head">
@@ -255,6 +305,45 @@
         </div>
       </section>
 
+      <!-- Lessons learned: a daily entry card, same format as gratitude and letting go -->
+      <section class="card day-lockable entry-card" style="--card-c: #FB923C; --title-c: #FDBA74" aria-labelledby="lesson-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="lesson-title" class="card-title">Lessons learned</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="lesson-edit" aria-label="Edit lessons" title="Edit lessons">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="lesson" aria-label="Start voice input for lessons" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">What did today teach you?</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="lesson-input" class="input" type="text" spellcheck="true" lang="en" maxlength="500" placeholder="Write it, then press Enter" aria-label="New lesson" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">Your lessons</h3>
+          <ul id="lesson-list" class="numbered-list star-list"></ul>
+          <p id="lesson-empty" class="muted small">Each lesson you learn will appear here.</p>
+        </div>
+      </section>
+
+      <!-- Questionnaire: reflective questions, answered in writing for the day -->
+      <section class="card day-lockable entry-card" style="--card-c: #2DD4BF; --title-c: #A5F3FC" aria-labelledby="questions-title" hidden>
+        <div class="card-head">
+          <div>
+            <h2 id="questions-title" class="card-title">Questionnaire</h2>
+            <p class="card-sub">Answer in writing. One line is enough.</p>
+          </div>
+        </div>
+        <ol class="question-list" id="question-list"></ol>
+      </section>
+
       <!-- 5. Rate the day -->
       <section class="card day-lockable" id="rating-card" aria-labelledby="rating-title">
         <div class="card-head">
@@ -268,6 +357,7 @@
 
       <div class="submit-row day-lockable">
         <p class="muted small" id="submit-note">Submit when the day is done. Your page is saved as you type either way.</p>
+        <button class="btn btn-ghost btn-lg" id="clear-page">Clear</button>
         <button class="btn btn-primary btn-lg" id="submit-page">Submit today's page</button>
       </div>
     </main>
@@ -279,7 +369,7 @@
         <header class="modal-head">
           <div>
             <h2 id="manager-title" class="card-title">All tasks</h2>
-            <p class="card-sub">Drag the handle to reorder. Tap a colour to set priority. Edit text inline. Done tasks leave the list and open tasks carry forward.</p>
+            <p class="card-sub">Drag to reorder. Tap a colour to set priority.</p>
           </div>
           <button class="icon-btn" data-close aria-label="Close">
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -296,6 +386,22 @@
     </div>
 
     <!-- My stars: each rated day, and the tasks completed since the app was started -->
+    <div class="modal lessons-modal" id="lessons" hidden role="dialog" aria-modal="true" aria-labelledby="lessons-title">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-panel">
+        <header class="modal-head">
+          <div>
+            <h2 id="lessons-title" class="card-title">Lessons</h2>
+            <p class="card-sub" id="lessons-count"></p>
+          </div>
+          <button class="icon-btn" data-close aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <div class="lessons-list" id="lessons-list"></div>
+        <p id="lessons-empty" class="empty" hidden>No lessons yet. Write one under Lessons learned on a day's page.</p>
+      </div>
+    </div>
     <div class="modal stars-modal" id="stars" hidden role="dialog" aria-modal="true" aria-labelledby="stars-title">
       <div class="modal-backdrop" data-close></div>
       <div class="modal-panel">

@@ -230,9 +230,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   align-items: center;
   gap: 12px;
   padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
-  background: rgba(4, 13, 18, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(4, 13, 18, 0.96);
   border-bottom: 1px solid var(--border);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; justify-self: start; }
@@ -297,8 +295,6 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 24px rgba(0, 245, 212, 0.12);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   z-index: 50;
 }
 .user-pop-item {
@@ -362,9 +358,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 
 /* Glass cards: a darker semi-opaque backing keeps text crisp over the bright animation behind. */
 .card {
-  background: rgba(10, 29, 38, 0.82);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: rgba(10, 29, 38, 0.95);
   border: 1px solid rgba(0, 245, 212, 0.2);
   box-shadow: var(--shadow), 0 0 28px rgba(0, 245, 212, 0.06);
   border-radius: var(--radius);
@@ -550,14 +544,20 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 }
 
 /* Each bucket breathes in its own colour and pace. */
-.bucket { animation: bucket-glow 4s ease-in-out infinite; }
-.bucket-urgent  { animation-duration: 2.2s; }
-.bucket-normal  { animation-duration: 3.2s; }
-.bucket-okay    { animation-duration: 4.4s; }
-.bucket-whenever { animation-duration: 6.5s; }
+/* The glow is its own layer that fades (opacity only), so scrolling does not repaint shadows every frame. */
+.bucket { position: relative; box-shadow: var(--shadow); }
+.bucket::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 26px -8px var(--c); opacity: 0;
+  animation: bucket-glow 4s ease-in-out infinite;
+}
+.bucket-urgent::after  { animation-duration: 2.2s; }
+.bucket-normal::after  { animation-duration: 3.2s; }
+.bucket-okay::after    { animation-duration: 4.4s; }
+.bucket-whenever::after { animation-duration: 6.5s; }
 @keyframes bucket-glow {
-  0%, 100% { box-shadow: 0 0 0 0 transparent, var(--shadow); }
-  50%      { box-shadow: 0 0 0 0 transparent, var(--shadow), 0 0 26px -8px var(--c); }
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
 }
 .bucket-okay .bucket-hint { animation: hint-drift 4.4s ease-in-out infinite; }
 .bucket-urgent .bucket-hint { animation: hint-pulse 2.2s ease-in-out infinite; }
@@ -574,6 +574,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .bucket-empty { color: var(--text-faint); font-size: 0.85rem; padding: 6px 2px; }
 
 .task {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -584,8 +585,10 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   transition: opacity .25s, transform .25s;
 }
 .task-text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
-.task-meta { display: block; font-size: 0.72rem; color: var(--text-faint); margin-top: 2px; }
-.task-meta .carry { color: var(--gold); }
+/* "From X days ago" sits in the top right corner as an overlay, so the task text uses the whole row. */
+.task-meta { position: absolute; bottom: 0; right: 0; margin: 0; font-size: 0.6rem; line-height: 1.2; color: var(--text-faint); pointer-events: none; }
+.task-meta .carry { color: var(--gold); white-space: nowrap; background: var(--surface); padding: 0 2px; border-radius: 999px; }
+.task-meta .carry:empty { display: none; }
 
 .check {
   flex-shrink: 0;
@@ -916,6 +919,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  transform: translateZ(0);   /* its own layer, so the page does not repaint it while scrolling */
   background:
     radial-gradient(ellipse at 50% 110%, rgba(0, 245, 212, 0.22), transparent 60%),
     linear-gradient(180deg, #02080B 0%, #0A1D26 100%);
@@ -928,8 +932,6 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   right: -40%;
   height: 62vh;
   border-radius: 50%;
-  filter: blur(55px);
-  mix-blend-mode: screen;
   animation: ribbon-sway 18s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -949,9 +951,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   width: 22vw;
   height: 150%;
   background: linear-gradient(180deg, rgba(0, 245, 212, 0.0), rgba(0, 245, 212, 0.22) 40%, rgba(241, 91, 181, 0.10) 75%, transparent);
-  filter: blur(18px);
   transform: rotate(18deg);
-  mix-blend-mode: screen;
   animation: beam-sweep 20s ease-in-out infinite alternate;
 }
 .beam-1 { left: 6%; }
@@ -1046,9 +1046,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 }
 .modal-backdrop {
   position: absolute; inset: 0;
-  background: rgba(4, 13, 18, 0.7);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(4, 13, 18, 0.82);   /* solid, not blurred: a blur is redone every frame while the list scrolls */
 }
 .modal-panel {
   position: relative;
@@ -1082,7 +1080,12 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   display: grid;
   gap: 8px;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  transform: translateZ(0);   /* its own layer, so scrolling it does not repaint the page */
 }
+/* While a window (Manage, Stars) is open, the animated background is paused: nothing behind it moves. */
+body:has(.modal:not([hidden])) .abyss,
+body:has(.modal:not([hidden])) .abyss * { animation-play-state: paused; }
 .m-item {
   cursor: grab;
   user-select: none;
@@ -1132,7 +1135,6 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   padding: 6px 8px;
   font-size: 0.95rem;
 }
-.m-text:hover { border-color: var(--border); }
 .m-text:focus { outline: none; border-color: var(--accent); background: var(--surface); }
 .m-colors { display: flex; flex-wrap: wrap; gap: 6px; }
 .m-color {
@@ -1227,7 +1229,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .entry-row { display: flex; align-items: center; gap: 8px; }
 .entry-row .entry-input { flex: 1; min-width: 0; height: 38px; }
 /* Edit box: wraps the whole entry and grows with it (height is set by the script). */
-.entry-row textarea.entry-input { height: auto; min-height: 96px; resize: none; line-height: 1.5; padding: 10px 12px; overflow: hidden; }
+.entry-row textarea.entry-input { height: auto; min-height: 0; resize: none; line-height: 1.5; padding: 10px 12px; overflow: hidden; }
 /* Entries carry a small star instead of a number or dot. */
 .numbered-list.star-list { display: block; padding-left: 0; list-style: none; }
 .numbered-list.star-list li {
@@ -1328,15 +1330,14 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 
 /* Carried-over label: small, in the top-right corner of the task row, out of the way of the text. */
 .task { position: relative; }
-.task-text:has(.carry) { padding-right: 7.5rem; }
 .task-meta {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  bottom: 0;
+  right: 0;
   max-width: 7rem;
   margin: 0;
   text-align: right;
-  font-size: 0.68rem;
+  font-size: 0.6rem;
   line-height: 1.25;
 }
 
@@ -1351,7 +1352,8 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   .card { background: rgba(10, 29, 38, 0.92); }
   .abyss-ribbon { filter: none; }
   .abyss-ring, .abyss-spore { display: none; }
-  .bucket, .bucket-hint, .bucket-okay .bucket-hint, .bucket-urgent .bucket-hint { animation: none; }
+  .bucket::after { animation: none; opacity: 1; }
+  .bucket-hint, .bucket-okay .bucket-hint, .bucket-urgent .bucket-hint { animation: none; }
   .bucket-title {
     animation: none;
     background: none;
@@ -1419,10 +1421,10 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .bs-item + .bs-item { border-left: 1px solid rgba(255, 255, 255, 0.12); }
 .bs-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); flex: 0 0 auto; }
 .bs-count { color: var(--text-faint, var(--text-dim)); font-weight: 700; min-width: 1ch; text-align: center; }
-.bs-item.has-tasks .bs-count { color: var(--c); animation: bs-pulse 2.4s ease-in-out infinite; }
+.bs-item.has-tasks .bs-count { color: var(--c); text-shadow: 0 0 8px var(--c); animation: bs-pulse 2.4s ease-in-out infinite; }
 @keyframes bs-pulse {
-  0%, 100% { opacity: 1; text-shadow: 0 0 0 transparent; }
-  50% { opacity: 0.45; text-shadow: 0 0 8px var(--c); }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 @media (prefers-reduced-motion: reduce) { .bs-item.has-tasks .bs-count { animation: none; } }
 /* Phones: the pill takes its own full-width line, above the buckets. */
@@ -1581,4 +1583,79 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start;
   }
 }
+
+/* Summary pills in the blueprint header are tappable: tap one to show that bucket. */
+.bs-item { cursor: pointer; }
+
+/* Drag handle (3 dots) beside each affirmation and prayer in edit mode. */
+.m-handle {
+  width: 28px; height: 40px; padding: 0; display: grid; place-items: center; flex-shrink: 0;
+  border-radius: 8px; border: 1px solid var(--border-soft); background: transparent; color: var(--text-dim);
+  cursor: grab; touch-action: none;
+}
+.m-handle:hover { border-color: var(--accent); color: var(--text); }
+.m-handle svg { width: 14px; height: 14px; fill: currentColor; }
+.entry-dragging { opacity: 0.75; box-shadow: var(--glow); }
+
+/* Clear this day sits to the left of the submit button. */
+.submit-row #submit-page { margin-left: 0; }
+.submit-row #clear-page { margin-left: auto; margin-right: 10px; }
+@media (max-width: 680px) {
+  .submit-row #clear-page { margin-right: 0; }
+}
+
+/* The row above the page only shows when it has something in it (the Submitted badge). */
+.page-code:not(:has(.page-flag:not([hidden]))) { display: none; }
+
+/* Phones: the edit and mic buttons sit in the top right corner; the title keeps clear of them. */
+@media (max-width: 680px) {
+  .card-title-row:has(.mic-btn) { position: relative; }
+  .card-title-row:has(.mic-btn) > .card-title { padding-right: 100px; }
+  .card-title-row:has(.mic-btn) > .card-tools { position: absolute; top: -10px; right: -6px; margin: 0; }
+}
+
+/* Phones: the four writing cards (Gratitude, Let It Go, Affirmations, Pray) are a little wider, for room beside the buttons. */
+@media (max-width: 680px) {
+  .card.day-lockable { margin-left: -8px; margin-right: -8px; }
+}
+
+/* Phones: the Manage description sits on one line. */
+@media (max-width: 680px) {
+  #manager .card-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; }
+}
+
+/* Lessons learned window: one block per day, newest first; the list scrolls inside the window. */
+.lessons-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 2px 12px; }
+.lesson-day + .lesson-day { margin-top: 16px; }
+.lesson-day .mini-title { margin-bottom: 6px; }
+
+/* Each writing card has its own colour (set per card as --card-c), so the sections are easy to tell apart. */
+.card.entry-card {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--card-c) 16%, var(--surface)) 0%, var(--surface) 75%);
+  border-color: color-mix(in srgb, var(--card-c) 45%, transparent);
+  box-shadow: var(--shadow), 0 0 30px -6px color-mix(in srgb, var(--card-c) 35%, transparent);
+  --gold: var(--card-c);   /* the star markers and highlights take the card colour */
+}
+.card.entry-card .card-title {
+  color: var(--title-c, var(--card-c));
+  text-shadow: none;
+}
+.card.entry-card .mini-title { color: var(--card-c); }
+.card.entry-card .mic-btn,
+.card.entry-card .entry-edit-btn {
+  border-color: color-mix(in srgb, var(--card-c) 50%, transparent);
+  color: var(--card-c);
+}
+.card.entry-card .mic-btn:hover,
+.card.entry-card .entry-edit-btn:hover {
+  border-color: var(--card-c);
+  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--card-c) 50%, transparent);
+}
+.card.entry-card .input:focus { border-color: var(--card-c); }
+
+/* Questionnaire: each question with its answer box underneath. */
+.question-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.question-list li { display: grid; gap: 6px; }
+.q-text { font-weight: 600; color: var(--text); font-size: 0.95rem; line-height: 1.4; }
+.question-list textarea.entry-input { height: auto; min-height: 0; resize: none; line-height: 1.5; padding: 10px 12px; overflow: hidden; }
 

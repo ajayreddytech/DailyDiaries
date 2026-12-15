@@ -24,7 +24,7 @@ const PRIORITIES = [
   { key: "urgent",   label: "High priority",              color: "#FDA4AF", hint: "Must do now" },
   { key: "normal",   label: "Medium priority",            color: "#FDE047", hint: "Should do soon" },
   { key: "okay",     label: "Low priority",               color: "#7DD3FC", hint: "Nice to do" },
-  { key: "whenever", label: "No priority / Whenever",     color: "#52525B", hint: "Whenever I like, have time or am in the mood" }
+  { key: "whenever", label: "Least priority",             color: "#52525B", hint: "When I have time" }
 ];
 // Old saved values that map onto the four buckets above.
 const LEGACY_PRIORITY = { none: "whenever" };
@@ -33,7 +33,7 @@ const normalizePriority = p => (p in LEGACY_PRIORITY ? LEGACY_PRIORITY[p] : (p ?
 const UNSORTED = { key: null, label: "Not sorted", color: "#475569", hint: "Not prioritised yet" };
 const PRIORITY_BY_KEY = Object.fromEntries(PRIORITIES.map(p => [p.key, p]));
 // Short names for the one-line bucket summary on phones.
-const SHORT_LABEL = { urgent: "High", normal: "Medium", okay: "Low", whenever: "Whenever" };
+const SHORT_LABEL = { urgent: "High", normal: "Medium", okay: "Low", whenever: "Least" };
 
 // Ratings are shown with a medal name first and the original day name second.
 // Keys are unchanged, so existing saved ratings still match.
@@ -47,13 +47,20 @@ const RATINGS = [
 
 // The two entry lists. Each one is saved as an array on the day's page.
 const ENTRY_KINDS = {
+  lesson: { field: "lessonItems", legacy: () => [] },   // per day, like gratitude
+  // Affirmations are one saved list for every day (shared), not a list per day.
+  affirmation: { field: "affirmationItems", shared: true, doc: "affirmations", legacy: () => [] },
+  pray: { field: "prayItems", shared: true, doc: "pray", legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
 // items = saved entries; editing/draft = the open editor (saved only when the edit button is tapped again).
 const entryState = {
   gratitude: { items: [], editing: false, draft: [] },
-  release: { items: [], editing: false, draft: [] }
+  release: { items: [], editing: false, draft: [] },
+  affirmation: { items: [], editing: false, draft: [] },
+  pray: { items: [], editing: false, draft: [] },
+  lesson: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
 // Diamond badge with a floating gem, a light sweep and twinkling sparkles (animated in styles.css).
@@ -99,6 +106,7 @@ const dayRef = (uid, key) => doc(db, "users", uid, "days", key);
 const tasksCol = uid => collection(db, "users", uid, "tasks");
 const taskRef = (uid, id) => doc(db, "users", uid, "tasks", id);
 const prefsRef = uid => doc(db, "users", uid, "settings", "blueprint");
+const sharedRef = (uid, kind) => doc(db, "users", uid, "settings", ENTRY_KINDS[kind].doc);
 
 /* ==========================================================================
    Date and text helpers (function declarations are hoisted, so they are safe
@@ -149,6 +157,7 @@ let bucketIndex = 0;            // which priority bucket is shown (0-3)
 let showAllBuckets = false;     // true: all four buckets visible at once
 let bucketLock = false;         // true: the one-bucket / all-buckets choice is locked (double-click the button)
 let prefsUnsub = null;          // listens to the saved bucket view + lock (users/{uid}/settings/blueprint)
+const sharedUnsub = {};         // listens to each saved list (users/{uid}/settings/{affirmations|pray})
 let dragEndedAt = 0;            // when the last task drag finished, so the click that follows it is ignored
 
 /* ==========================================================================
@@ -178,10 +187,16 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list") },
-  entryEmpty: { gratitude: $("#gratitude-empty"), release: $("#release-empty") },
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), lesson: $("#lesson-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), lesson: $("#lesson-list") },
+  entryEmpty: { gratitude: $("#gratitude-empty"), release: $("#release-empty"), affirmation: $("#affirm-empty"), pray: $("#pray-empty"), lesson: $("#lesson-empty") },
+  questionList: $("#question-list"),
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), lesson: $("#lesson-edit") },
+  lessons: $("#lessons"),
+  lessonsList: $("#lessons-list"),
+  lessonsEmpty: $("#lessons-empty"),
+  lessonsCount: $("#lessons-count"),
+  openLessons: $("#open-lessons"),
   viewDump: $("#view-dump"),
   viewPrioritize: $("#view-prioritize"),
   viewBuckets: $("#view-buckets"),
@@ -205,6 +220,7 @@ const els = {
   completedList: $("#completed-list"),
   ratings: $("#ratings"),
   submitBtn: $("#submit-page"),
+  clearBtn: $("#clear-page"),
   submitNote: $("#submit-note"),
   openManager: $("#open-manager"),
   toggleBuckets: $("#toggle-all-buckets"),
@@ -263,6 +279,7 @@ function toast(msg, ms = 2600) {
 }
 
 function setStatus(text, kind = "") {
+  if (!els.saveStatus) return;   // the saving text is not shown on the page
   els.saveStatus.textContent = text;
   els.saveStatus.className = "save-status " + kind;
 }
@@ -444,12 +461,28 @@ function startListeners() {
     bucketLock = !!p.locked;
     applyBucketMode(!!p.showAll);
   }, () => {});
+  // Affirmations and prayers are saved lists (not per day): every device shows the same lists.
+  for (const kind of Object.keys(ENTRY_KINDS).filter(k => ENTRY_KINDS[k].shared)) {
+    sharedUnsub[kind] = onSnapshot(sharedRef(user.uid, kind), snap => {
+      const s = entryState[kind];
+      if (s.editing) return;   // keep an open editor's draft
+      const saved = snap.data()?.items;
+      s.items = Array.isArray(saved) ? saved : [];
+      renderEntries(kind);
+      setEntryButton(kind);
+    }, () => {});
+  }
 }
 
 function stopListeners() {
   if (dayUnsub) dayUnsub();
   if (tasksUnsub) tasksUnsub();
   if (prefsUnsub) prefsUnsub();
+  for (const kind of Object.keys(sharedUnsub)) {
+    sharedUnsub[kind]();
+    delete sharedUnsub[kind];
+    entryState[kind].items = [];
+  }
   dayUnsub = tasksUnsub = prefsUnsub = null;
   tasks = [];
   dayData = {};
@@ -465,8 +498,58 @@ function subscribeDay() {
   }, err => toast("Could not load this page: " + err.message, 5000));
 }
 
+/* Questionnaire: reflective questions, each answered in writing for the day. Saved as questionAnswers on the day. */
+const QUESTIONS = [
+  { id: "7", text: "Did I keep my promises to myself today?" },
+  { id: "8", text: "What could I have done better today?" },
+  { id: "9", text: "What am I avoiding that I need to confront?" },
+  { id: "10", text: "Did I take care of my body, mind, heart and soul today?" },
+  { id: "11", text: "Did I live according to my values today?" },
+  { id: "12", text: "Did I make someone's life better today?" },
+  { id: "13", text: "Did I move closer to the person I want to become?" }
+];
+let questionsKey = null;   // the day the questions were last drawn for
+
+function renderQuestions() {
+  const list = els.questionList;
+  // Do not redraw while the user is typing in one of the answers.
+  if (list.contains(document.activeElement) && questionsKey === viewKey) return;
+  questionsKey = viewKey;
+  const answers = dayData.questionAnswers || {};
+  list.innerHTML = "";
+  for (const q of QUESTIONS) {
+    const box = el("textarea", {
+      class: "input entry-input", rows: 1, maxlength: 500, "aria-label": q.text, "data-q": q.id,
+      oninput: e => fitEntryInput(e.target),
+      onblur: saveAnswer
+    });
+    box.value = answers[q.id] || "";
+    box.readOnly = isLockedDay();
+    list.append(el("li", {}, el("label", { class: "q-text", text: q.text }), box));
+  }
+  list.querySelectorAll("textarea").forEach(fitEntryInput);
+}
+
+async function saveAnswer(e) {
+  if (!user || isLockedDay()) return;
+  const box = e.target;
+  const id = box.dataset.q;
+  const v = tidyText(box.value);
+  box.value = v;
+  const current = dayData.questionAnswers || {};
+  if ((current[id] || "") === v) return;
+  const answers = { ...current, [id]: v };   // empty text is stored as "", so a cleared answer is saved too
+  dayData = { ...dayData, questionAnswers: answers };
+  try {
+    await setDoc(dayRef(user.uid, viewKey), { questionAnswers: answers, updatedAt: serverTimestamp() }, { merge: true });
+  } catch (err) {
+    toast("Could not save answer: " + err.message, 4000);
+  }
+}
+
 function applyDay() {
   syncEntries();
+  renderQuestions();
   renderRatings();
   renderSubmitState();
   renderQuote();
@@ -554,7 +637,7 @@ const currentEntries = kind => (entryState[kind].editing ? entryState[kind].draf
 function syncEntries() {
   for (const kind of Object.keys(ENTRY_KINDS)) {
     const s = entryState[kind];
-    if (s.editing) continue;
+    if (s.editing || ENTRY_KINDS[kind].shared) continue;
     const saved = dayData[ENTRY_KINDS[kind].field];
     s.items = Array.isArray(saved) ? saved : ENTRY_KINDS[kind].legacy(dayData);
   }
@@ -568,6 +651,41 @@ function renderAllEntries() {
   }
 }
 
+// Drag an entry by its handle. The row moves live; letting go saves the new order into the editor.
+function startEntryDrag(e, row, kind) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  const list = row.parentElement;
+  const pid = e.pointerId;
+  row.classList.add("entry-dragging");
+  const move = ev => {
+    if (ev.pointerId !== pid) return;
+    let before = null;
+    for (const r of list.children) {
+      if (r === row) continue;
+      const b = r.getBoundingClientRect();
+      if (ev.clientY < b.top + b.height / 2) { before = r; break; }
+    }
+    if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
+    else if (list.lastElementChild !== row) list.appendChild(row);
+  };
+  const end = ev => {
+    if (ev.pointerId !== pid) return;
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    row.classList.remove("entry-dragging");
+    const s = entryState[kind];
+    if (!s.editing) return;
+    const order = [...list.children].map(x => Number(x.dataset.i));
+    s.draft = order.map(i => s.draft[i]);   // the text as typed, in the new order
+    renderEntries(kind);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+}
+
 function renderEntries(kind) {
   const s = entryState[kind];
   const list = els.entryList[kind];
@@ -577,7 +695,7 @@ function renderEntries(kind) {
     if (!s.editing) { list.append(el("li", { text })); return; }
     // A wrapping box that grows to show the whole entry at a glance (Enter adds no new line).
     const input = el("textarea", {
-      class: "input entry-input", rows: 2, maxlength: 500, "aria-label": "Entry " + (i + 1),
+      class: "input entry-input", rows: 1, maxlength: 500, "aria-label": "Entry " + (i + 1),
       oninput: e => { s.draft[i] = e.target.value; fitEntryInput(e.target); },
       onkeydown: e => { if (e.key === "Enter") e.preventDefault(); }
     });
@@ -587,11 +705,19 @@ function renderEntries(kind) {
       onclick: () => { s.draft.splice(i, 1); renderEntries(kind); }
     });
     del.innerHTML = TRASH_SVG;
-    list.append(el("li", {}, el("div", { class: "entry-row" }, input, del)));
+    // Affirmations and prayers: drag the 3-dot handle to put them in any order.
+    const handle = el("button", {
+      type: "button", class: "m-handle", "aria-label": "Drag to reorder", title: "Drag to reorder"
+    });
+    handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+    const row = el("li", { "data-i": i }, el("div", { class: "entry-row" }, input, ENTRY_KINDS[kind].shared ? handle : null, del));
+    if (ENTRY_KINDS[kind].shared) handle.addEventListener("pointerdown", e => startEntryDrag(e, row, kind));
+    list.append(row);
     fitEntryInput(input);
   });
   els.entryEmpty[kind].hidden = items.length > 0;
 }
+
 
 // Sizes an entry's edit box to its full text, so nothing is hidden behind a scroll.
 function fitEntryInput(box) {
@@ -653,8 +779,12 @@ async function saveEntries(kind, items) {
   if (!user) return;
   const key = viewKey;   // captured now, before any await
   setStatus("Saving...", "saving");
+  // Affirmations are one list for all days. Gratitude and letting go are saved on the day's page.
+  const shared = ENTRY_KINDS[kind].shared;
+  const ref = shared ? sharedRef(user.uid, kind) : dayRef(user.uid, key);
+  const data = shared ? { items } : { [ENTRY_KINDS[kind].field]: items };
   try {
-    await setDoc(dayRef(user.uid, key), { [ENTRY_KINDS[kind].field]: items, updatedAt: serverTimestamp() }, { merge: true });
+    await setDoc(ref, { ...data, updatedAt: serverTimestamp() }, { merge: true });
     setStatus("All changes saved");
   } catch (err) {
     setStatus("Not saved yet", "error");
@@ -856,6 +986,7 @@ taskSpeech = attachSpeech($('[data-speech="task"]'), els.taskInput);
 // Stopping the mic adds what was said as an entry (tidied up first).
 attachSpeech($('[data-speech="gratitude"]'), els.entryInput.gratitude, () => addEntryFromInput("gratitude"));
 attachSpeech($('[data-speech="release"]'), els.entryInput.release, () => addEntryFromInput("release"));
+attachSpeech($('[data-speech="lesson"]'), els.entryInput.lesson, () => addEntryFromInput("lesson"));
 
 /* ==========================================================================
    Rating (medal names, original names underneath)
@@ -923,6 +1054,7 @@ function renderSubmitState() {
   els.submittedBadge.hidden = !submitted;
   // Only today's page can be submitted or reopened. Earlier days are records; later days are not open yet.
   els.submitBtn.hidden = locked;
+  els.clearBtn.hidden = locked;
   els.submitBtn.textContent = submitted ? "Reopen this page" : "Submit today's page";
   if (viewKey > today) {
     els.submitNote.textContent = "This day has not arrived yet. Tasks you add for it are saved straight away and show on this day.";
@@ -936,6 +1068,30 @@ function renderSubmitState() {
       : "Submit when the day is done. Your page is saved as you type either way.";
   }
 }
+
+// Clears this day's page (gratitude, letting go, rating) and the affirmation and prayer lists.
+// The pre-performance blueprint (the tasks) is not touched.
+els.clearBtn.addEventListener("click", async () => {
+  if (!user || isLockedDay()) return;
+  if (!window.confirm("Clear? Gratitude, letting go, affirmations, prayers and the rating will be removed. Your blueprint tasks are kept.")) return;
+  for (const kind of Object.keys(ENTRY_KINDS)) {
+    const s = entryState[kind];
+    s.editing = false;
+    s.items = [];
+    renderEntries(kind);
+    setEntryButton(kind);
+  }
+  try {
+    await Promise.all([
+      deleteDoc(dayRef(user.uid, viewKey)),
+      ...Object.keys(ENTRY_KINDS).filter(k => ENTRY_KINDS[k].shared)
+        .map(k => setDoc(sharedRef(user.uid, k), { items: [], updatedAt: serverTimestamp() }, { merge: true }))
+    ]);
+    toast("Cleared.", 2200);
+  } catch (err) {
+    toast("Could not clear: " + err.message);
+  }
+});
 
 els.submitBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
@@ -974,7 +1130,17 @@ function showView(name) {
 
 // When the user moves between steps, bring the blueprint card to the top of the screen. On a phone the
 // page can be scrolled down to the rating card, and a step change would otherwise happen off screen.
+// Text still in the add box (not sent with Enter) is saved as a task when the user moves on.
+function commitPendingTask() {
+  const text = els.taskInput.value.trim();
+  if (!text) return;
+  els.taskInput.value = "";
+  taskSpeech?.reset();
+  addTask(text).catch(() => { els.taskInput.value = text; });
+}
+
 function goView(name) {
+  commitPendingTask();
   showView(name);
   const card = els.blueprintCard;
   const bar = document.querySelector(".topbar");
@@ -1157,11 +1323,13 @@ function renderBoard() {
 // One line above "Completed": how many tasks sit in each bucket on the day shown.
 function renderBucketSummary(sorted) {
   els.bucketSummary.innerHTML = "";
-  for (const p of PRIORITIES) {
+  for (const [i, p] of PRIORITIES.entries()) {
     const n = sorted.filter(t => t.priority === p.key).length;
-    els.bucketSummary.append(el("span", { class: "bs-item" + (n ? " has-tasks" : ""), style: { "--c": p.color }, title: p.label },
+    // Tapping a pill shows that bucket.
+    const pick = () => pickBucket(i);
+    els.bucketSummary.append(el("span", { class: "bs-item" + (n ? " has-tasks" : ""), style: { "--c": p.color }, title: p.label + ": show this bucket", role: "button", tabindex: "0", onclick: pick, onkeydown: e => { if (e.key === "Enter") pick(); } },
       el("i", { class: "bs-dot", "aria-hidden": "true" }),
-      el("span", { class: "bs-name", text: SHORT_LABEL[p.key] }),
+      el("span", { class: "bs-name", text: p.key === "normal" ? "Med" : SHORT_LABEL[p.key] }),
       el("b", { class: "bs-count", text: String(n) })
     ));
   }
@@ -1223,15 +1391,8 @@ function editTaskText(holder, t) {
 // Tasks added on that same day show no label.
 function carriedLabel(t, refKey = today) {
   const days = t.createdOn ? daysBetween(t.createdOn, refKey) : 0;
-  const plural = n => (n === 1 ? "" : "s");
   if (days <= 0) return "";
-  if (days === 1) return "From yesterday";
-  if (days === 2) return "From the day before yesterday";
-  if (days < 7) return `From ${days} days ago`;
-  if (days < 30) { const w = Math.floor(days / 7); return `From ${w} week${plural(w)} ago`; }
-  if (days < 365) { const m = Math.floor(days / 30); return `From ${m} month${plural(m)} ago`; }
-  const y = Math.floor(days / 365);
-  return `From ${y} year${plural(y)} ago`;
+  return `${days} day${days === 1 ? "" : "s"}`;
 }
 
 async function completeTask(id, li) {
@@ -1310,6 +1471,7 @@ els.taskForm.addEventListener("submit", async e => {
 async function setTaskPriority(id, key) {
   if (!user) return;
   const t = tasks.find(x => x.id === id);
+  if (t && (t.priority ?? null) !== key) pushPriorityHistory([{ id, priority: t.priority ?? null }]);
   if (t) t.priority = key;   // optimistic
   refreshTasksUI();
   try { await updateDoc(taskRef(user.uid, id), { priority: key }); }
@@ -1397,7 +1559,7 @@ function renderManager() {
    Prioritise step: the tasks shown there. Manage all tasks: only the tasks that still have no priority,
    so tasks already sorted are never changed by accident. */
 // Even shorter names for the one-row buttons on phones.
-const PHONE_SHORT = { urgent: "High", normal: "Mid", okay: "Low", whenever: "Whenever" };
+const PHONE_SHORT = { urgent: "High", normal: "Mid", okay: "Low", whenever: "Least" };
 function buildQuickSort(container, label, targets) {
   container.append(el("span", { class: "qs-label", text: label }));
   for (const p of PRIORITIES) {
@@ -1411,11 +1573,40 @@ function buildQuickSort(container, label, targets) {
 }
 
 function setQuickSortEnabled(container, count) {
-  container.querySelectorAll("button").forEach(b => { b.disabled = count === 0; });
+  container.querySelectorAll("button:not(.qs-revert)").forEach(b => { b.disabled = count === 0; });
+}
+
+// Every priority change (one task, a drag between buckets, or an All button) is remembered here, so
+// Revert can put them back one step at a time. Each entry: the priority each task had before the change.
+const priorityHistory = [];
+function pushPriorityHistory(entry) {
+  if (!entry.length) return;
+  priorityHistory.push(entry);
+  if (priorityHistory.length > 30) priorityHistory.shift();
+  updateRevertButtons();
+}
+function updateRevertButtons() {
+  document.querySelectorAll(".qs-revert").forEach(b => { b.disabled = !priorityHistory.length; });
+}
+async function revertPriorities() {
+  if (!user || !priorityHistory.length) return;
+  const undo = priorityHistory.pop().filter(u => tasks.some(x => x.id === u.id));
+  updateRevertButtons();
+  for (const u of undo) tasks.find(x => x.id === u.id).priority = u.priority;   // optimistic
+  refreshTasksUI();
+  const batch = writeBatch(db);
+  undo.forEach(u => batch.update(taskRef(user.uid, u.id), { priority: u.priority }));
+  try {
+    await batch.commit();
+    toast("Priorities reverted", 2200);
+  } catch (err) {
+    toast("Could not revert: " + err.message);
+  }
 }
 
 async function setPriorityForAll(list, key) {
   if (!user || !list.length) return;
+  pushPriorityHistory(list.filter(t => (t.priority ?? null) !== key).map(t => ({ id: t.id, priority: t.priority ?? null })));
   for (const t of list) t.priority = key;   // optimistic
   refreshTasksUI();
   const batch = writeBatch(db);
@@ -1610,7 +1801,19 @@ function beginBucketDrag(item, sx, sy) {
   dragging = true;
   document.body.style.userSelect = "none";
 
-  els.buckets.classList.add("dragging-all");   // show every bucket while dragging
+  const board = els.buckets;
+  // Phones with all buckets showing stack them top to bottom, so the drag moves up and down the page.
+  // Otherwise (one bucket, or four columns on a wide screen) the buckets run across the row.
+  const stacked = showAllBuckets && !matchMedia("(min-width: 900px)").matches;
+  const sideways = !showAllBuckets;
+  if (sideways) board.classList.add("dragging-all");   // show every bucket in a row while dragging
+
+  // One bucket view: open the row on the bucket the task came from, so the buckets beside it are in view.
+  const source = item.closest(".bucket");
+  if (sideways && source) {
+    const b = source.getBoundingClientRect(), br = board.getBoundingClientRect();
+    board.scrollLeft += (b.left - br.left) - (br.width - b.width) / 2;
+  }
 
   // Stop the page scrolling and the long-press menu while a task is being dragged.
   const preventScroll = ev => { if (ev.cancelable) ev.preventDefault(); };
@@ -1618,49 +1821,109 @@ function beginBucketDrag(item, sx, sy) {
   document.addEventListener("touchmove", preventScroll, { passive: false });
   window.addEventListener("contextmenu", preventMenu);
 
-  // The bucket column under the pointer (or the nearest one).
-  const listAt = x => {
+  // The bucket under the pointer (or the nearest one), going down the page when stacked, across otherwise.
+  const listAt = (x, y) => {
     let best = null, bestDist = Infinity;
-    for (const list of els.buckets.querySelectorAll(".bucket-list")) {
+    for (const list of board.querySelectorAll(".bucket-list")) {
       const r = list.closest(".bucket").getBoundingClientRect();
-      const d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      const p = stacked ? y : x, lo = stacked ? r.top : r.left, hi = stacked ? r.bottom : r.right;
+      const d = p < lo ? lo - p : p > hi ? p - hi : 0;
       if (d < bestDist) { bestDist = d; best = list; }
       if (d === 0) break;
     }
     return best;
   };
 
+  // Moves the placeholder to where the pointer is.
+  const place = (x, y) => {
+    const list = listAt(x, y);
+    if (!list) return;
+    if (list !== currentList) {
+      list.querySelectorAll(".bucket-empty").forEach(n => n.remove());
+      currentList = list;
+    }
+    const siblings = [...list.querySelectorAll("li.task:not(.dragging)")];
+    const target = siblings.find(s => {
+      const r = s.getBoundingClientRect();
+      return y < r.top + r.height / 2;
+    });
+    if (target) {
+      if (placeholder.nextElementSibling !== target) list.insertBefore(placeholder, target);
+    } else if (list.lastElementChild !== placeholder) {
+      list.appendChild(placeholder);
+    }
+  };
+
+  // Scrolls by itself when the pointer nears an edge: the page up or down when the buckets are stacked,
+  // or the bucket row sideways in one-bucket view. Without this a task cannot reach what is off screen.
+  let lastX = sx, lastY = sy;
+  const EDGE = 56, EDGE_Y = 90, MAX_STEP = 18, SIDE_STEP = 12;
+  let edgeFrame = 0;
+  const edgeScroll = () => {
+    if (stacked) {
+      let step = 0;
+      if (lastY > innerHeight - EDGE_Y) step = Math.min(MAX_STEP, Math.ceil((lastY - (innerHeight - EDGE_Y)) / 4));
+      else if (lastY < EDGE_Y) step = -Math.min(MAX_STEP, Math.ceil((EDGE_Y - lastY) / 4));
+      if (step) {
+        const before = scrollY;
+        window.scrollBy(0, step);
+        if (scrollY !== before) place(lastX, lastY);
+      }
+    } else if (sideways) {
+      const r = board.getBoundingClientRect();
+      let step = 0;
+      if (lastX > r.right - EDGE) step = Math.min(SIDE_STEP, Math.ceil((lastX - (r.right - EDGE)) / 6));
+      else if (lastX < r.left + EDGE) step = -Math.min(SIDE_STEP, Math.ceil((r.left + EDGE - lastX) / 6));
+      const gap = parseFloat(getComputedStyle(board).columnGap) || 0;
+      const W = board.firstElementChild ? board.firstElementChild.getBoundingClientRect().width + gap : 0;
+      if (step && W > 0) {
+        // The row loops: a bucket that scrolls off one end moves to the other end, so nothing jumps on screen.
+        if (step > 0) {
+          while (board.scrollLeft >= W) { board.appendChild(board.firstElementChild); board.scrollLeft -= W; }
+        } else {
+          while (board.scrollLeft < W) {
+            const last = board.lastElementChild;
+            const lw = last.getBoundingClientRect().width + gap;
+            board.insertBefore(last, board.firstElementChild);
+            board.scrollLeft += lw;
+          }
+        }
+        const before = board.scrollLeft;
+        board.scrollLeft += step;
+        if (board.scrollLeft !== before) place(lastX, lastY);
+      }
+    }
+    edgeFrame = requestAnimationFrame(edgeScroll);
+  };
+  edgeFrame = requestAnimationFrame(edgeScroll);
+
   return {
     move(ev) {
-      item.style.left = (ev.clientX - offsetX) + "px";
-      item.style.top = (ev.clientY - offsetY) + "px";
-      const list = listAt(ev.clientX);
-      if (!list) return;
-      if (list !== currentList) {
-        list.querySelectorAll(".bucket-empty").forEach(n => n.remove());
-        currentList = list;
-      }
-      const siblings = [...list.querySelectorAll("li.task:not(.dragging)")];
-      const target = siblings.find(s => {
-        const r = s.getBoundingClientRect();
-        return ev.clientY < r.top + r.height / 2;
-      });
-      if (target) {
-        if (placeholder.nextElementSibling !== target) list.insertBefore(placeholder, target);
-      } else if (list.lastElementChild !== placeholder) {
-        list.appendChild(placeholder);
-      }
+      lastX = ev.clientX; lastY = ev.clientY;
+      item.style.left = (lastX - offsetX) + "px";
+      item.style.top = (lastY - offsetY) + "px";
+      place(lastX, lastY);
     },
     end() {
+      cancelAnimationFrame(edgeFrame);
       document.removeEventListener("touchmove", preventScroll);
       window.removeEventListener("contextmenu", preventMenu);
+      // The bucket the task was dropped into (in one-bucket view, that bucket is shown next).
+      const destIndex = PRIORITIES.findIndex(p => p.key === placeholder.parentElement?.dataset.priority);
       placeholder.replaceWith(item);
+      // Put the buckets back in their own order (the drag may have looped them round).
+      const byKey = Object.fromEntries([...board.children].map(b => [b.querySelector(".bucket-list").dataset.priority, b]));
+      for (const p of PRIORITIES) if (byKey[p.key]) board.appendChild(byKey[p.key]);
       item.classList.remove("dragging");
       if (originalStyle === null) item.removeAttribute("style");
       else item.setAttribute("style", originalStyle);
       document.body.style.userSelect = "";
       dragging = false;
-      els.buckets.classList.remove("dragging-all");
+      board.classList.remove("dragging-all");
+      if (sideways && destIndex >= 0) {
+        bucketIndex = destIndex;
+        showBucketPanel();
+      }
       dragEndedAt = Date.now();
       saveBucketOrder();
     }
@@ -1673,16 +1936,29 @@ function renderBucketNav() {
   els.bucketCurrent.textContent = "";
   els.bucketCurrent.style.setProperty("--c", p.color);
   els.bucketCurrent.append(p.label, el("small", { text: `${bucketIndex + 1} of ${PRIORITIES.length}` }));
-  els.bucketPrev.disabled = bucketIndex === 0;
-  els.bucketNext.disabled = bucketIndex === PRIORITIES.length - 1;
 }
 
 function shiftBucket(step) {
   if (showAllBuckets) return;   // all buckets are visible, so there is nothing to move between
-  const next = Math.min(PRIORITIES.length - 1, Math.max(0, bucketIndex + step));
-  if (next === bucketIndex) return;
-  bucketIndex = next;
+  // Circular: past the last bucket comes the first, and before the first comes the last.
+  const n = PRIORITIES.length;
+  bucketIndex = (bucketIndex + step + n) % n;
   showBucketPanel();
+}
+
+// Shows one priority bucket, from the summary pills. Leaves the all-buckets view first, unless it is locked.
+function pickBucket(i) {
+  bucketIndex = i;
+  if (showAllBuckets && !bucketLock) {
+    applyBucketMode(false);
+    saveBucketPrefs();
+  }
+  if (showAllBuckets) {
+    // Locked on all buckets: bring that bucket into view instead.
+    els.buckets.querySelectorAll(":scope > .bucket")[i]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else {
+    showBucketPanel();
+  }
 }
 
 // Swiping only changes which bucket is visible. The tasks are not rebuilt.
@@ -1714,6 +1990,7 @@ function enableBucketSwipe() {
 async function saveBucketOrder() {
   if (!user) return;
   const updates = [];
+  const prevPriorities = [];
   let index = 0;
   for (const list of els.buckets.querySelectorAll(".bucket-list")) {
     const priority = list.dataset.priority;
@@ -1722,13 +1999,17 @@ async function saveBucketOrder() {
       if (!t) continue;
       const change = {};
       if (t.order !== index) change.order = index;
-      if ((t.priority ?? null) !== priority) change.priority = priority;
+      if ((t.priority ?? null) !== priority) {
+        change.priority = priority;
+        prevPriorities.push({ id: t.id, priority: t.priority ?? null });
+      }
       t.order = index;
       t.priority = priority;
       if (Object.keys(change).length) updates.push([t.id, change]);
       index++;
     }
   }
+  pushPriorityHistory(prevPriorities);
   refreshTasksUI();
   if (!updates.length) return;
   const batch = writeBatch(db);
@@ -1877,6 +2158,123 @@ els.calNext.addEventListener("click", () => {
   renderStarCalendar();
 });
 
+// Lessons window: every day's lessons, newest day first. Each lesson can be edited, deleted and dragged
+// into a new order within its day. Changes are saved to that day's record straight away.
+let lessonDays = [];   // [{ key, items }] as shown in the window
+
+async function openLessons() {
+  if (!user) return;
+  els.userMenuPop.hidden = true;
+  els.userMenuBtn.setAttribute("aria-expanded", "false");
+  els.lessons.hidden = false;
+  document.body.style.overflow = "hidden";
+  els.lessonsList.innerHTML = "";
+  els.lessonsEmpty.hidden = true;
+  els.lessonsCount.textContent = "Loading...";
+  try {
+    const snap = await getDocs(collection(db, "users", user.uid, "days"));
+    lessonDays = snap.docs
+      .map(d => ({ key: d.id, items: Array.isArray(d.data().lessonItems) ? d.data().lessonItems.slice() : [] }))
+      .filter(d => d.items.length)
+      .sort((a, b) => (a.key < b.key ? 1 : -1));
+    renderLessonWindow();
+  } catch (err) {
+    els.lessonsCount.textContent = "";
+    toast("Could not load lessons: " + err.message, 4000);
+  }
+}
+
+function renderLessonWindow() {
+  els.lessonsList.innerHTML = "";
+  for (const d of lessonDays) {
+    const list = el("ul", { class: "numbered-list star-list" });
+    d.items.forEach((text, i) => list.append(lessonRow(d, i, text)));
+    els.lessonsList.append(el("section", { class: "lesson-day" }, el("h3", { class: "mini-title", text: longDate(d.key) }), list));
+    list.querySelectorAll("textarea").forEach(fitEntryInput);
+  }
+  const total = lessonDays.reduce((n, d) => n + d.items.length, 0);
+  els.lessonsCount.textContent = `${total} lesson${total === 1 ? "" : "s"} across ${lessonDays.length} day${lessonDays.length === 1 ? "" : "s"}`;
+  els.lessonsEmpty.hidden = lessonDays.length > 0;
+}
+
+function lessonRow(d, i, text) {
+  const input = el("textarea", {
+    class: "input entry-input", rows: 1, maxlength: 500, "aria-label": "Lesson " + (i + 1),
+    oninput: e => fitEntryInput(e.target),
+    onblur: e => {
+      const v = tidyText(e.target.value);
+      if (!v) { deleteLesson(d, i); return; }
+      if (v !== d.items[i]) { d.items[i] = v; saveLessonDay(d); }
+    },
+    onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } }
+  });
+  input.value = text;
+  const handle = el("button", { type: "button", class: "m-handle", "aria-label": "Drag to reorder", title: "Drag to reorder" });
+  handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+  const del = el("button", { type: "button", class: "m-del", "aria-label": "Delete lesson", title: "Delete", onclick: () => deleteLesson(d, i) });
+  del.innerHTML = TRASH_SVG;
+  const row = el("li", {}, el("div", { class: "entry-row" }, input, handle, del));
+  handle.addEventListener("pointerdown", e => startLessonDrag(e, row, d));
+  return row;
+}
+
+// Drag a lesson by its handle; letting go puts the day's lessons in the new order and saves them.
+function startLessonDrag(e, row, d) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  const list = row.parentElement;
+  const pid = e.pointerId;
+  row.classList.add("entry-dragging");
+  const move = ev => {
+    if (ev.pointerId !== pid) return;
+    let before = null;
+    for (const r of list.children) {
+      if (r === row) continue;
+      const b = r.getBoundingClientRect();
+      if (ev.clientY < b.top + b.height / 2) { before = r; break; }
+    }
+    if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
+    else if (list.lastElementChild !== row) list.appendChild(row);
+  };
+  const end = ev => {
+    if (ev.pointerId !== pid) return;
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    const items = [...list.querySelectorAll("textarea")].map(t => tidyText(t.value)).filter(Boolean);
+    d.items = items;
+    saveLessonDay(d);
+    renderLessonWindow();
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+}
+
+function deleteLesson(d, i) {
+  d.items.splice(i, 1);
+  saveLessonDay(d);
+  if (!d.items.length) lessonDays = lessonDays.filter(x => x !== d);
+  renderLessonWindow();
+}
+
+async function saveLessonDay(d) {
+  if (!user) return;
+  try {
+    await setDoc(dayRef(user.uid, d.key), { lessonItems: d.items, updatedAt: serverTimestamp() }, { merge: true });
+  } catch (err) {
+    toast("Could not save lessons: " + err.message, 4000);
+  }
+}
+
+function closeLessons() {
+  els.lessons.hidden = true;
+  document.body.style.overflow = "";
+}
+els.openLessons.addEventListener("click", openLessons);
+els.lessons.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeLessons));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.lessons.hidden) closeLessons(); });
+
 function closeStars() {
   els.stars.hidden = true;
   document.body.style.overflow = "";
@@ -1958,6 +2356,13 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.stars
 
 buildQuickSort(els.prioQuickSort, "Put all of these in:", prioritizeTargets);
 buildQuickSort(els.managerQuickSort, "All open tasks:", dayScopeTasks);
+els.managerQuickSort.append(el("button", {
+  type: "button", class: "btn btn-ghost btn-sm qs-btn qs-revert", title: "Revert priorities", "aria-label": "Revert priorities",
+  onclick: revertPriorities
+}));
+els.managerQuickSort.querySelector(".qs-revert").innerHTML =
+  '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="qs-full">Revert priorities</span>';
+updateRevertButtons();
 
 renderDate();
 renderQuote();
