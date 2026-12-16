@@ -68,10 +68,9 @@ body {
   /* Every word on screen starts with a capital letter (buttons, labels, tasks, quotes, messages). */
   text-transform: capitalize;
 }
-/* Gratitude and letting-go entries are the user's own words, so they keep exactly what was written. */
-.numbered-list, .entry-input { text-transform: none; }
-/* Browsers switch off text-transform on buttons by default, so buttons must be set explicitly. */
-button, .btn, .btn-text { text-transform: capitalize; }
+/* Browsers switch off text-transform on buttons and boxes by default, so they are set explicitly.
+   Everything the user writes or speaks, entries included, starts each word with a capital letter. */
+button, input, textarea, select, .btn, .btn-text { text-transform: capitalize; }
 
 /* Every foreground element sits above the background layer. */
 .app,
@@ -1663,10 +1662,29 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
 .card.entry-card .input:focus { border-color: var(--card-c); }
 
 /* Questionnaire: the questions use the same star list as the entries (star in the card colour). */
-.question-list li.q-text { font-weight: 500; color: #A9CDD4; font-size: 0.95rem; line-height: 1.5; }
-/* Phones: the questions are slightly smaller so each one fits on a single line. */
+.question-list li { font-weight: 500; color: #A9CDD4; font-size: 0.95rem; line-height: 1.5; }
+/* Phones: the questions are a little smaller. Longer questions wrap onto a second line. */
 @media (max-width: 680px) {
-  .question-list li.q-text { font-size: 0.84rem; white-space: nowrap; }
+  .question-list li { font-size: 0.84rem; }
+}
+
+/* Entries are left-aligned: every gap between words is the same size, and no word is split or altered.
+   (Justified text on a phone column gives uneven gaps unless words are split.) */
+.numbered-list li, .entry-input, .task-text, .dump-text, .lesson-day li {
+  text-align: left;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}
+
+/* Phones, edit mode: the drag handle and delete button are slimmer, so the text box gets most of the row. */
+@media (max-width: 680px) {
+  /* Entry text (typed or spoken, and the saved lines) is a touch smaller on phones. */
+  .numbered-list li, .entry-input, .entry-input-row .input { font-size: 0.88rem; }
+  .entry-row { gap: 3px; }
+  .entry-row .m-handle { width: 16px; height: 36px; border-radius: 5px; }
+  .entry-row .m-handle svg { width: 11px; height: 11px; }
+  .entry-row .m-del { width: 24px; height: 36px; border-radius: 7px; }
+  .entry-row .m-del svg { width: 14px; height: 14px; }
 }
 
 /* Laptop: some sections sit side by side in two columns. Phones keep one column, in page order. */
@@ -1747,4 +1765,12 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
 .divider-diamonds .cl { gap: 12px; }
 @media (max-width: 899px) {
   .divider .cl:nth-child(n+4) { display: none; }
+}
+
+/* Closed lists (Gratitude, Let It Go): one faded line that fades out at the edge. Pressing it opens the list. */
+.numbered-list li.is-preview {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.6; cursor: pointer;
+  -webkit-mask-image: linear-gradient(to right, #000 80%, transparent);
+          mask-image: linear-gradient(to right, #000 80%, transparent);
+  touch-action: manipulation;
 }

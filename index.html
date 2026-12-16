@@ -408,16 +408,29 @@
         </div>
       </section>
 
-      <!-- Questionnaire: reflective questions to think about during the day. Only shown, nothing to write or say. -->
-      <section class="card entry-card" id="reflection-card" style="--card-c: #2DD4BF; --title-c: #A5F3FC" aria-labelledby="questions-title">
+      <!-- Questionnaire: reflective questions to think about during the day. A saved list: add, edit, reorder and delete, like the other lists. -->
+      <section class="card day-lockable entry-card" id="reflection-card" style="--card-c: #2DD4BF; --title-c: #A5F3FC" aria-labelledby="questions-title">
         <div class="card-head">
           <div>
-            <h2 id="questions-title" class="card-title">Reflection</h2>
+            <div class="card-title-row">
+              <h2 id="questions-title" class="card-title">Reflection</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="reflection-edit" aria-label="Edit questions" title="Edit questions">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+              </div>
+            </div>
             <p class="card-sub">Be honest with yourself. Think about these during the day.</p>
             
           </div>
         </div>
-        <ol class="numbered-list star-list question-list" id="question-list"></ol>
+        <div class="entry-input-row">
+          <input id="question-input" class="input" type="text" maxlength="500" placeholder="Write a question, then press Enter" aria-label="New question" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">Your questions</h3>
+          <ol id="question-list" class="numbered-list star-list question-list"></ol>
+        </div>
       </section>
 
       </div>
@@ -517,6 +530,15 @@
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
+  <!-- Hyphenation for the line-breaking of entries (Hyphenopoly, English). Only the display is hyphenated; saved text is never changed. -->
+  <script>
+    var Hyphenopoly = {
+      require: { "en-us": "FORCEHYPHENOPOLY" },
+      paths: { maindir: "https://cdn.jsdelivr.net/npm/hyphenopoly@4/min/", patterndir: "https://cdn.jsdelivr.net/npm/hyphenopoly@4/min/patterns/" },
+      setup: { hide: "none", timeout: 5000, CORScredentials: "omit" }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/hyphenopoly@4/min/Hyphenopoly_Loader.js"></script>
   <script type="module" src="js/app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {

@@ -53,17 +53,29 @@ const ENTRY_KINDS = {
   pray: { field: "prayItems", shared: true, doc: "pray", legacy: () => [] },
   why: { field: "whyItems", shared: true, doc: "why", legacy: () => [] },
   imprint: { field: "imprintItems", shared: true, doc: "imprint", legacy: () => [] },
+  // The reflection questions: one saved list, kept when the day is cleared.
+  question: { field: "questionItems", shared: true, doc: "questions", keepOnClear: true, legacy: () => DEFAULT_QUESTIONS.slice() },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
+// The reflection questions shown until the list is edited. Each one is saved as its own text.
+const DEFAULT_QUESTIONS = [
+  "Did I keep my promises to myself?",
+  "What could I have done better today?",
+  "What am I avoiding that I need to confront?",
+  "Am I becoming the person I want to be?",
+  "Did I make someone's life better today?",
+  "Did I offer my work today to Krishna as an offering?"
+];
 // items = saved entries; editing/draft = the open editor (saved only when the edit button is tapped again).
-const entryState = {
+const entryState = {   // openFor: the day whose list is open (null = closed)
   gratitude: { items: [], editing: false, draft: [] },
   release: { items: [], editing: false, draft: [] },
   affirmation: { items: [], editing: false, draft: [] },
   pray: { items: [], editing: false, draft: [] },
   why: { items: [], editing: false, draft: [] },
   imprint: { items: [], editing: false, draft: [] },
+  question: { items: [], editing: false, draft: [] },
   lesson: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
@@ -129,9 +141,10 @@ function longDate(k) {
 function shortDate(k) {
   return parseKey(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
-// Capital first letter of every word; collapses extra spaces.
+// Standard English for a task: one capital at the start, "I" as a capital, single spaces.
 function capitalizeWords(s) {
-  return s.replace(/\s+/g, " ").trim().replace(/(^|\s)(\p{Ll})/gu, (m, sp, c) => sp + c.toUpperCase());
+  let t = s.replace(/\s+/g, " ").trim().replace(/[A-Za-z]+/g, w => SPOKEN_FIXES[w.toLowerCase()] ?? w);
+  return t.replace(/^\p{Ll}/u, c => c.toUpperCase());
 }
 // Splits "I'm grateful to ... I'm grateful for ..." into separate entries.
 function splitGratitude(text) {
@@ -191,10 +204,9 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), lesson: $("#lesson-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), lesson: $("#lesson-list") },
-  questionList: $("#question-list"),
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), lesson: $("#lesson-edit") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), lesson: $("#lesson-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), lesson: $("#lesson-list") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), lesson: $("#lesson-edit") },
   lessons: $("#lessons"),
   lessonsList: $("#lessons-list"),
   lessonsEmpty: $("#lessons-empty"),
@@ -269,6 +281,8 @@ function el(tag, props = {}, ...children) {
     } else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
     else node.setAttribute(k, v === true ? "" : String(v));
   }
+  // Phone keyboards label the Enter key as "Enter" (not "Next"), so it saves the entry instead of jumping to the next box.
+  if (tag === "input" || tag === "textarea") node.enterKeyHint = "enter";
   children.flat().forEach(c => { if (c !== null && c !== undefined) node.append(c); });
   return node;
 }
@@ -470,7 +484,7 @@ function startListeners() {
       const s = entryState[kind];
       if (s.editing) return;   // keep an open editor's draft
       const saved = snap.data()?.items;
-      s.items = Array.isArray(saved) ? saved : [];
+      s.items = Array.isArray(saved) ? saved : ENTRY_KINDS[kind].legacy();
       renderEntries(kind);
       setEntryButton(kind);
     }, () => {});
@@ -501,23 +515,9 @@ function subscribeDay() {
   }, err => toast("Could not load this page: " + err.message, 5000));
 }
 
-/* Questionnaire: reflective questions to think about during the day. No writing or speaking; they are only shown. */
-const QUESTIONS = [
-  { id: "7", text: "Did I keep my promises to myself?" },
-  { id: "8", text: "What could I have done better today?" },
-  { id: "9", text: "What am I avoiding that I need to confront?" },
-  { id: "13", text: "Am I becoming the person I want to be?" },
-  { id: "12", text: "Did I make someone's life better today?" }
-];
-function renderQuestions() {
-  const list = els.questionList;
-  list.innerHTML = "";
-  for (const q of QUESTIONS) list.append(el("li", { class: "q-text", text: q.text }));
-}
-
+// The reflection questions are a saved list (see ENTRY_KINDS.question), shown by syncEntries.
 function applyDay() {
   syncEntries();
-  renderQuestions();
   renderRatings();
   renderSubmitState();
   renderQuote();
@@ -587,8 +587,23 @@ function tidyText(raw) {
   return s;
 }
 
+// Words that start a question, so a question ends with "?" even when it was typed or spoken without one.
+const QUESTION_START = /^(did|do|does|am|is|are|was|were|will|would|can|could|should|shall|have|has|what|why|how|when|where|who|whom|which)\b/i;
+
+// Standard English for a reflection question: sentence capital, "I" capitalised, spacing and a closing mark.
+function tidyQuestion(raw) {
+  let s = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  s = s.replace(/[A-Za-z]+/g, w => SPOKEN_FIXES[w.toLowerCase()] ?? w);
+  s = s.replace(/\s+([,.!?;:])/g, "$1").replace(/([,;:])(?=[A-Za-z])/g, "$1 ");
+  s = s.replace(/^[a-z]/, c => c.toUpperCase());
+  if (!/[.?!]$/.test(s)) s += QUESTION_START.test(s) ? "?" : ".";
+  return s;
+}
+
 // Turns raw entry text into saved entries. Gratitude may hold several "I'm grateful..." sentences.
 function cleanEntries(kind, texts) {
+  if (kind === "question") return texts.map(tidyQuestion).filter(Boolean);
   return texts.flatMap(t => {
     const tidy = tidyText(t);
     if (!tidy) return [];
@@ -619,48 +634,270 @@ function renderAllEntries() {
   }
 }
 
-// Drag an entry by its handle. The row moves live; letting go saves the new order into the editor.
-function startEntryDrag(e, row, kind) {
+// One drag for every reorderable list. The dragged row follows the finger and the other rows slide aside
+// (animated) to show where it will land. Positions are measured once, when the drag starts, so rows never
+// flip back and forth. Letting go calls onDrop(order, rows): order lists the starting row numbers in their new order.
+function startReorder(e, row, onDrop) {
   if (e.button > 0) return;
   e.preventDefault();
   const list = row.parentElement;
+  const rows = [...list.children];
+  const n = rows.length;
+  const from = rows.indexOf(row);
+  const tops = rows.map(r => r.offsetTop);
+  const heights = rows.map(r => r.offsetHeight);
+  const gap = n > 1 ? tops[1] - (tops[0] + heights[0]) : 0;
+  const step = heights[from] + gap;   // how far the other rows slide when the dragged row passes them
   const pid = e.pointerId;
+  const startY = e.clientY;
+  let target = from;
   row.classList.add("entry-dragging");
+  row.style.position = "relative";
+  row.style.zIndex = "5";
+  rows.forEach((r, k) => { if (k !== from) r.style.transition = "transform 160ms ease"; });
+
+  const reset = () => rows.forEach(r => {
+    r.style.transition = ""; r.style.transform = ""; r.style.position = ""; r.style.zIndex = "";
+    r.classList.remove("entry-dragging");
+  });
   const move = ev => {
     if (ev.pointerId !== pid) return;
-    let before = null;
-    for (const r of list.children) {
-      if (r === row) continue;
-      const b = r.getBoundingClientRect();
-      if (ev.clientY < b.top + b.height / 2) { before = r; break; }
+    const minDy = -tops[from];
+    const maxDy = tops[n - 1] + heights[n - 1] - (tops[from] + heights[from]);
+    const dy = Math.max(minDy, Math.min(maxDy, ev.clientY - startY));
+    row.style.transform = `translateY(${dy}px)`;
+    const mid = tops[from] + dy + heights[from] / 2;
+    target = 0;
+    for (let k = 0; k < n; k++) if (k !== from && tops[k] + heights[k] / 2 < mid) target++;
+    for (let k = 0; k < n; k++) {
+      if (k === from) continue;
+      let shift = 0;
+      if (from < k && k <= target) shift = -step;   // rows the dragged row has passed move up
+      else if (target <= k && k < from) shift = step;   // rows it has moved above move down
+      rows[k].style.transform = shift ? `translateY(${shift}px)` : "";
     }
-    if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
-    else if (list.lastElementChild !== row) list.appendChild(row);
   };
-  const end = ev => {
+  const finish = (ev, cancelled) => {
     if (ev.pointerId !== pid) return;
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
-    row.classList.remove("entry-dragging");
-    const s = entryState[kind];
-    if (!s.editing) return;
-    const order = [...list.children].map(x => Number(x.dataset.i));
-    s.draft = order.map(i => s.draft[i]);   // the text as typed, in the new order
-    renderEntries(kind);
+    window.removeEventListener("pointercancel", cancel);
+    if (cancelled || target === from) { reset(); return; }
+    const order = rows.map((_, k) => k).filter(k => k !== from);
+    order.splice(target, 0, from);
+    reset();
+    onDrop(order, rows);
   };
+  const end = ev => finish(ev, false);
+  const cancel = ev => finish(ev, true);
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
+  window.addEventListener("pointercancel", cancel);
 }
 
+// Drag an entry by its handle. Letting go puts the draft in the new order.
+function startEntryDrag(e, row, kind) {
+  startReorder(e, row, order => {
+    const s = entryState[kind];
+    if (!s.editing) return;
+    s.draft = order.map(i => s.draft[i]);   // the text as typed, in the new order
+    renderEntries(kind);
+  });
+}
+
+// Soft hyphens let long words break at the end of a justified line, so the gaps between words stay even.
+// Only what is shown gets them; the saved text never does. Until the hyphenator loads, text shows as typed.
+let hyphenateEn = null;
+Promise.resolve(window.Hyphenopoly?.hyphenators?.["en-us"])
+  .then(fn => { hyphenateEn = typeof fn === "function" ? fn : null; renderAllEntries(); })
+  .catch(() => {});
+/* ==========================================================================
+   Even justified lines (saved entries): Knuth-Plass line breaking
+   The whole entry is broken into lines at once, the way professional typesetting does it. The method
+   chooses the line ends and the hyphen points so that every line needs about the same stretch.
+   Each line is justified by its spaces only, so letters are never spaced apart.
+   Only the display changes; the saved text is never altered.
+   ========================================================================== */
+const KP_STRETCH = 0.5;         // a space may stretch by up to half its width...
+const KP_SHRINK = 0.33;         // ...or shrink by a third of its width
+const KP_HYPHEN_PENALTY = 200;  // cost of breaking a word with a hyphen (lower = more hyphens)
+const KP_MAX_EXTRA = 1.5;       // most a space may grow (in space widths) before a line is left ragged, with natural spacing
+const kpCtx = document.createElement("canvas").getContext("2d");
+const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// The entry as pieces. Each piece is a part of a word; "after" says what comes next:
+// "space" (between words), "hyph" (a hyphen point inside a word), or null (the end).
+function entryPieces(text) {
+  const pieces = [];
+  text.split(/\s+/).filter(Boolean).forEach(word => {
+    const segs = (hyphenateEn ? hyphenateEn(word) : word).split("­").filter(Boolean);
+    segs.forEach((seg, i) => pieces.push({ t: i === 0 ? capFirst(seg) : seg, after: i < segs.length - 1 ? "hyph" : "space" }));
+  });
+  if (pieces.length) pieces[pieces.length - 1].after = null;
+  return pieces;
+}
+
+// Chooses the line breaks with the least total unevenness (dynamic programming over every possible break).
+// Returns the lines as { s, e, nat, spaces }: first piece, last piece, natural width, spaces inside.
+function kpBreak(pieces, widths, sp, hyW, W) {
+  const n = pieces.length;
+  const pre = [0];
+  for (let i = 0; i < n; i++) pre.push(pre[i] + widths[i] + (i < n - 1 && pieces[i].after === "space" ? sp : 0));
+  const spaceCount = [0];
+  for (let i = 0; i < n; i++) spaceCount.push(spaceCount[i] + (pieces[i].after === "space" ? 1 : 0));
+  const natural = (s, e) => pre[e + 1] - pre[s]
+    - (e < n - 1 && pieces[e].after === "space" ? sp : 0)
+    + (e < n - 1 && pieces[e].after === "hyph" ? hyW : 0);
+
+  const best = Array(n + 1).fill(Infinity);
+  const from = Array(n + 1).fill(-1);
+  best[0] = 0;
+  for (let s = 0; s < n; s++) {
+    if (best[s] === Infinity) continue;
+    for (let e = s; e < n; e++) {
+      const nat = natural(s, e);
+      const spaces = spaceCount[e] - spaceCount[s];
+      const diff = W - nat;
+      const last = e === n - 1;
+      let cost;
+      if (last) {
+        // The last line of an entry keeps its natural spacing, so it only has to fit.
+        cost = diff >= -0.5 ? 0 : 1e6;
+      } else if (diff >= 0) {
+        if (!spaces) cost = 1e6;   // a lone word with room to spare looks bad
+        else {
+          // t = how far each space has to grow, in space widths. Small t: justified, cheap.
+          // Large t: left ragged (natural spacing). A ragged line costs less the fuller it is, so words are not pushed down needlessly.
+          const t = diff / spaces / sp;
+          cost = t > KP_MAX_EXTRA
+            ? (1 + 300 + 500 * diff / W) ** 2
+            : (1 + 100 * t ** 3) ** 2;
+        }
+      } else {
+        if (!spaces) cost = 1e6;   // one word longer than the line: it has to overflow
+        else {
+          const r = -diff / (spaces * sp * KP_SHRINK);
+          if (r > 1) break;         // too wide even when squeezed; longer lines are worse
+          cost = (1 + Math.min(1e4, 100 * r ** 3)) ** 2;
+        }
+      }
+      if (!last && pieces[e].after === "hyph") cost += KP_HYPHEN_PENALTY ** 2;
+      const total = best[s] + cost;
+      if (total < best[e + 1]) { best[e + 1] = total; from[e + 1] = s; }
+    }
+  }
+  if (best[n] === Infinity) return null;
+  const lines = [];
+  for (let k = n; k > 0; k = from[k]) {
+    const s = from[k], e = k - 1;
+    lines.unshift({ s, e, nat: natural(s, e), spaces: spaceCount[e] - spaceCount[s] });
+  }
+  return lines;
+}
+
+// Lays out one saved entry. Falls back to the plain text if it cannot be measured yet.
+function layoutEntry(li) {
+  const text = li.dataset.src;
+  if (text === undefined) return;
+  const cs = getComputedStyle(li);
+  const W = li.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
+  li.textContent = "";
+  li.style.textAlign = "left";
+  if (W <= 0) { li.textContent = text; return; }
+  kpCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const measure = str => kpCtx.measureText(str).width;
+  const pieces = entryPieces(text);
+  if (!pieces.length) return;
+  const widths = pieces.map(p => measure(p.t));
+  const sp = measure(" ");
+  const hyW = measure("-");
+  const lines = kpBreak(pieces, widths, sp, hyW, W);
+  if (!lines) { li.textContent = text; return; }
+  lines.forEach((ln, idx) => {
+    const last = idx === lines.length - 1;
+    let str = "";
+    for (let i = ln.s; i <= ln.e; i++) {
+      str += pieces[i].t;
+      if (i < ln.e && pieces[i].after === "space") str += " ";
+    }
+    if (!last && pieces[ln.e].after === "hyph") str += "-";
+    // Each line's spare width goes into its spaces only (the letters keep their normal spacing).
+    // Justified: the spare width goes into the spaces. Ragged (too loose, or the last line): natural spacing.
+    const diff = W - ln.nat;
+    const extra = last || !ln.spaces ? 0 : (diff < 0 || diff / ln.spaces <= KP_MAX_EXTRA * sp ? diff / ln.spaces : 0);
+    const line = document.createElement("span");
+    line.style.cssText = `display:block;white-space:nowrap;text-transform:none;word-spacing:${extra.toFixed(2)}px`;
+    line.textContent = str;
+    li.append(line);
+  });
+}
+
+// ---- end of line layout ----
+function queueLayout(list) {
+  if (!layoutQueue.size) requestAnimationFrame(() => {
+    layoutQueue.forEach(l => l.querySelectorAll(":scope > li[data-src]").forEach(layoutEntry));
+    layoutQueue.clear();
+  });
+  layoutQueue.add(list);
+}
+const layoutQueue = new Set();
+function relayoutAll() { document.querySelectorAll(".numbered-list > li[data-src]").forEach(layoutEntry); }
+// Re-lay out when the page width changes (turning a phone, resizing a window) and once the font has loaded.
+let layoutWidth = 0;
+new ResizeObserver(entries => {
+  const w = Math.round(entries[0].contentRect.width);
+  if (w !== layoutWidth) { layoutWidth = w; relayoutAll(); }
+}).observe(els.page);
+document.fonts?.ready.then(relayoutAll);
+
+// Phones: the side-by-side sections stack, so each one gets the dotted divider after it (the same one used between sections).
+// Laptops keep the two columns, so the dividers are added on phone screens only.
+const DOT_DIVIDER = '<div class="divider divider-dots pair-divider" aria-hidden="true">' +
+  '<span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span>'.repeat(5) + '</div>';
+const phoneMedia = window.matchMedia("(max-width: 899px)");
+function syncPairDividers() {
+  document.querySelectorAll(".pair-divider").forEach(d => d.remove());
+  if (!phoneMedia.matches) return;
+  // Gratitude, Why, Pray, Lessons: each is followed by a divider (the others already have one).
+  // Find every target first: inserting one divider moves the positions of the others.
+  const targets = [".pair-c > :nth-child(1)", ".pair-a > :nth-child(1)", ".pair-a > :nth-child(4)", ".pair-b > :nth-child(1)"]
+    .map(sel => document.querySelector(sel)).filter(Boolean);
+  targets.forEach(node => node.insertAdjacentHTML("afterend", DOT_DIVIDER));
+}
+phoneMedia.addEventListener("change", syncPairDividers);
+syncPairDividers();
+
+// Gratitude and Let It Go start closed: a faded preview of the first entry. Pressing it opens the full list.
+// The list opens when you log something in it, and closes again on another day or after a reload.
+const COLLAPSIBLE_KINDS = new Set(["gratitude", "release"]);
+// Justified line by line (the same as Gratitude and Let It Go): Gratitude and Let It Go.
+// Left-aligned: My Why, Affirmations, Pray, Imprint, Lessons learned and the Reflection questions.
+const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "lesson", "question"]);
+const JUSTIFIED_KINDS = new Set(Object.keys(ENTRY_KINDS).filter(k => !LEFT_ALIGNED_KINDS.has(k)));
 function renderEntries(kind) {
   const s = entryState[kind];
   const list = els.entryList[kind];
   const items = currentEntries(kind);
+  const open = s.openFor === viewKey;
+  const collapsed = COLLAPSIBLE_KINDS.has(kind) && !s.editing && !open && items.length > 0;
   list.innerHTML = "";
-  items.forEach((text, i) => {
-    if (!s.editing) { list.append(el("li", { text })); return; }
+  // An open list closes when you press it again. (A closed list opens from its preview line.)
+  list.onclick = COLLAPSIBLE_KINDS.has(kind) && open && !s.editing && items.length > 0
+    ? () => { s.openFor = null; renderEntries(kind); }
+    : null;
+  (collapsed ? items.slice(0, 1) : items).forEach((text, i) => {
+    if (!s.editing) {
+    if (collapsed) {
+      // A faded one-line preview. Pressing it opens the whole list.
+      list.append(el("li", { text, class: "is-preview", onclick: e => { e.stopPropagation(); s.openFor = viewKey; renderEntries(kind); } }));
+      return;
+    }
+    const li = el("li", { text });
+    // Entries are laid out line by line (justified).
+    if (JUSTIFIED_KINDS.has(kind)) { li.dataset.src = text; list.append(li); queueLayout(list); return; }
+    list.append(li);
+    return;
+  }
     // A wrapping box that grows to show the whole entry at a glance (Enter adds no new line).
     const input = el("textarea", {
       class: "input entry-input", rows: 1, maxlength: 500, "aria-label": "Entry " + (i + 1),
@@ -734,10 +971,12 @@ async function addEntryFromInput(kind) {
   const s = entryState[kind];
   if (s.editing) {
     s.draft.push(...parts);
+    s.openFor = viewKey;
     renderEntries(kind);
     return;
   }
   s.items = [...s.items, ...parts];
+  s.openFor = viewKey;
   renderEntries(kind);
   await saveEntries(kind, s.items);
 }
@@ -759,9 +998,21 @@ async function saveEntries(kind, items) {
   }
 }
 
+// Static text boxes: the phone's Enter key says "Enter" (not "Next"), so it saves rather than jumping on.
+document.querySelectorAll('input[type="text"]').forEach(box => { box.enterKeyHint = "enter"; });
+
 for (const kind of Object.keys(ENTRY_KINDS)) {
-  els.entryInput[kind].addEventListener("keydown", e => {
+  const input = els.entryInput[kind];
+  // Each box sits in a form, so the phone keyboard's Enter (or Done) key submits it and saves the entry.
+  const form = el("form", { class: "entry-form", autocomplete: "off", onsubmit: e => { e.preventDefault(); addEntryFromInput(kind); } });
+  input.replaceWith(form);
+  form.append(input);
+  input.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); addEntryFromInput(kind); }
+  });
+  // Phone keyboards often send Enter as a line-break input rather than a key press. Treat it the same way.
+  input.addEventListener("beforeinput", e => {
+    if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") { e.preventDefault(); form.requestSubmit(); }
   });
   els.entryEdit[kind].addEventListener("click", () => toggleEntryEdit(kind));
 }
@@ -867,7 +1118,8 @@ function attachSpeech(btn, field, onEnd) {
     rec = new SR();
     rec.continuous = true;
     rec.interimResults = true;
-    rec.lang = navigator.language || "en-US";
+    // Indian English: the browser hears Indian-accented English, Hinglish and Telugu-English loan words better than en-US.
+    rec.lang = "en-IN";
 
     base = field.value;
     if (base && !/\s$/.test(base)) base += " ";
@@ -1042,6 +1294,7 @@ els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
   if (!window.confirm("Clear? Gratitude, letting go, the why, affirmations, prayers, imprint and the rating will be removed. Your blueprint tasks are kept.")) return;
   for (const kind of Object.keys(ENTRY_KINDS)) {
+    if (ENTRY_KINDS[kind].keepOnClear) continue;
     const s = entryState[kind];
     s.editing = false;
     s.items = [];
@@ -1051,7 +1304,7 @@ els.clearBtn.addEventListener("click", async () => {
   try {
     await Promise.all([
       deleteDoc(dayRef(user.uid, viewKey)),
-      ...Object.keys(ENTRY_KINDS).filter(k => ENTRY_KINDS[k].shared)
+      ...Object.keys(ENTRY_KINDS).filter(k => ENTRY_KINDS[k].shared && !ENTRY_KINDS[k].keepOnClear)
         .map(k => setDoc(sharedRef(user.uid, k), { items: [], updatedAt: serverTimestamp() }, { merge: true }))
     ]);
     toast("Cleared.", 2200);
@@ -1424,6 +1677,10 @@ async function addTask(text) {
 }
 
 // Enter saves the task. The mic keeps listening for the next one.
+// Phone keyboards often send Enter as a line-break input rather than a key press: submit the task the same way.
+els.taskInput.addEventListener("beforeinput", e => {
+  if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") { e.preventDefault(); els.taskForm.requestSubmit(); }
+});
 els.taskForm.addEventListener("submit", async e => {
   e.preventDefault();
   const text = els.taskInput.value.trim();
@@ -2010,7 +2267,9 @@ function buildManagerAddRow() {
   input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
   addBtn.addEventListener("click", submit);
   managerSpeech = attachSpeech(mic, input);
-  return el("div", { class: "m-add-wrap" }, el("div", { class: "m-add" }, input, mic, addBtn));
+  // A form, so the phone keyboard's Enter (or Done) key adds the task.
+  const form = el("form", { class: "m-add", autocomplete: "off", onsubmit: e => { e.preventDefault(); submit(); } }, input, mic, addBtn);
+  return el("div", { class: "m-add-wrap" }, form);
 }
 
 function openManager() {
@@ -2187,35 +2446,12 @@ function lessonRow(d, i, text) {
 
 // Drag a lesson by its handle; letting go puts the day's lessons in the new order and saves them.
 function startLessonDrag(e, row, d) {
-  if (e.button > 0) return;
-  e.preventDefault();
-  const list = row.parentElement;
-  const pid = e.pointerId;
-  row.classList.add("entry-dragging");
-  const move = ev => {
-    if (ev.pointerId !== pid) return;
-    let before = null;
-    for (const r of list.children) {
-      if (r === row) continue;
-      const b = r.getBoundingClientRect();
-      if (ev.clientY < b.top + b.height / 2) { before = r; break; }
-    }
-    if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
-    else if (list.lastElementChild !== row) list.appendChild(row);
-  };
-  const end = ev => {
-    if (ev.pointerId !== pid) return;
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
-    const items = [...list.querySelectorAll("textarea")].map(t => tidyText(t.value)).filter(Boolean);
-    d.items = items;
+  startReorder(e, row, (order, rows) => {
+    const texts = rows.map(r => r.querySelector("textarea")?.value ?? "");
+    d.items = order.map(i => tidyText(texts[i])).filter(Boolean);
     saveLessonDay(d);
     renderLessonWindow();
-  };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
+  });
 }
 
 function deleteLesson(d, i) {
