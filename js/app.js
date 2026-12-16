@@ -60,12 +60,23 @@ const ENTRY_KINDS = {
 };
 // The reflection questions shown until the list is edited. Each one is saved as its own text.
 const DEFAULT_QUESTIONS = [
-  "Did I keep my promises to myself?",
-  "What could I have done better today?",
-  "What am I avoiding that I need to confront?",
-  "Am I becoming the person I want to be?",
-  "Did I make someone's life better today?",
-  "Did I offer my work today to Krishna as an offering?"
+  "Did I keep my promises to myself ?",
+  "What could I have done better ?",
+  "What must I face that I avoid ?",
+  "Am I becoming who I want to be ?",
+  "Did I make someone's day better ?",
+  "Did I offer my work to Krishna ?",
+  "What did I do toward a Diamond day ?",
+  "Did I act from fear or from faith ?",
+  "Did I say yes when I should say no ?",
+  "What will future me thank me for ?",
+  "What made Amma proud today ?",
+  "What 15 min tomorrow moves my Why ?",
+  "Who did I think of ? Did I reach out ?",
+  "What am I pretending not to know ?",
+  "Was I kind to myself today ?",
+  "What did I get that I didn't earn ?",
+  "What would I tell a friend now ?"
 ];
 // items = saved entries; editing/draft = the open editor (saved only when the edit button is tapped again).
 const entryState = {   // openFor: the day whose list is open (null = closed)

@@ -1663,9 +1663,11 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
 
 /* Questionnaire: the questions use the same star list as the entries (star in the card colour). */
 .question-list li { font-weight: 500; color: #A9CDD4; font-size: 0.95rem; line-height: 1.5; }
-/* Phones: the questions are a little smaller. Longer questions wrap onto a second line. */
+/* Phones: the questions use more of the card width (the empty space beside the star is taken up),
+   in one size. A long question moves onto a second line rather than being cut off. */
 @media (max-width: 680px) {
-  .question-list li { font-size: 0.84rem; }
+  .question-list { margin: 0 -10px 0 -6px; }
+  .question-list li { font-size: 0.76rem; padding-left: 1.3em; }
 }
 
 /* Entries are left-aligned: every gap between words is the same size, and no word is split or altered.
