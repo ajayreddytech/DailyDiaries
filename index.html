@@ -98,6 +98,7 @@
           <div id="user-menu-pop" class="user-pop" role="menu" hidden>
             <button type="button" class="user-pop-item" id="open-stars" role="menuitem">My Stars</button>
             <button type="button" class="user-pop-item" id="open-lessons" role="menuitem">Lessons</button>
+            <button type="button" class="user-pop-item" id="open-add-box" role="menuitem">Add a box</button>
             <button type="button" class="user-pop-item" id="signout" role="menuitem">Sign out</button>
           </div>
         </div>
@@ -299,6 +300,70 @@
         </div>
       </section>
 
+      </div>
+
+      <!-- Divider (dotted, centre orb): before the Mistakes and Daily Goal boxes -->
+      <div class="divider divider-dots" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
+
+      <!-- Mistakes and Daily Goal, then any boxes the user adds from the account menu (they are added to this grid). -->
+      <div class="pair-grid pair-d" id="box-grid">
+      <!-- Mistakes I Won't Repeat: a saved list you write once. Shared, so it is kept when the page is cleared. No mic: you read it out yourself. -->
+      <section class="card day-lockable entry-card" id="mistake-card" style="--card-c: #F87171; --title-c: #FECACA" aria-labelledby="mistake-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="mistake-title" class="card-title">Mistakes I Won't Repeat</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="mistake-edit" aria-label="Edit mistakes" title="Edit mistakes">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">Write each mistake you have made, once, and save it. Read them again often so you do not repeat them.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="mistake-input" class="input" type="text" maxlength="500" placeholder="Write a mistake, then press Enter" aria-label="New mistake" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">My mistakes</h3>
+          <ul id="mistake-list" class="numbered-list star-list"></ul>
+        </div>
+      </section>
+
+      <!-- Phones only: a dotted divider between Mistakes and Daily Goal (on laptops they sit side by side). -->
+      <div class="divider divider-dots mistake-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
+
+      <!-- Daily Goal: written for one day. Each goal you type becomes a promise with the 8 PM deadline. -->
+      <section class="card day-lockable entry-card" id="goal-card" style="--card-c: #FDE047; --title-c: #FEF08A" aria-labelledby="goal-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="goal-title" class="card-title">Daily Goal</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="goal-edit" aria-label="Edit daily goals" title="Edit daily goals">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="goal" aria-label="Start voice input for daily goals" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">Write your goal for today and press Enter. It is written out as a promise to yourself.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="goal-input" class="input" type="text" spellcheck="true" lang="en" maxlength="300" placeholder="Write today's goal, then press Enter" aria-label="New daily goal" />
+        </div>
+        <div class="promise-wrap" id="promise-wrap" hidden>
+          <p id="promise-text" class="promise-text"></p>
+          <textarea id="promise-input" class="input entry-input" rows="2" maxlength="300" hidden placeholder="Write your statement. Put {goal} where the goal goes." aria-label="Goal statement"></textarea>
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">Today's goals</h3>
+          <ul id="goal-list" class="numbered-list star-list"></ul>
+        </div>
+      </section>
       </div>
 
       <!-- Divider (dotted, centre orb): before Pre-Performance Blueprint -->
@@ -524,6 +589,44 @@
         </div>
         <div class="cal-grid" id="cal-grid" role="grid" aria-label="Rated days this month"></div>
         <ul class="cal-legend" id="cal-legend"></ul>
+      </div>
+    </div>
+
+    <!-- Add a box: name, an optional line under it, and a colour. The box is saved to the account. -->
+    <div class="modal box-modal" id="new-box" hidden role="dialog" aria-modal="true" aria-labelledby="new-box-title">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-panel">
+        <header class="modal-head">
+          <div>
+            <h2 id="new-box-title" class="card-title">Add a box</h2>
+            <p class="card-sub">A new box keeps its own list, like Imprint. Add as many as you like.</p>
+          </div>
+          <button class="icon-btn" type="button" data-close aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <form id="new-box-form" class="box-form" autocomplete="off">
+          <label class="box-field">
+            <span class="mini-title">Name</span>
+            <input id="box-title" class="input" type="text" maxlength="60" placeholder="For example: Books to read" aria-label="Box name" required />
+          </label>
+          <label class="box-field">
+            <span class="mini-title">Line under the name (optional)</span>
+            <input id="box-sub" class="input" type="text" maxlength="160" placeholder="For example: What I want to finish this year" aria-label="Line under the name" />
+          </label>
+          <div class="box-field">
+            <span class="mini-title">Colour</span>
+            <div class="m-colors" id="box-colors" role="radiogroup" aria-label="Box colour"></div>
+          </div>
+          <p id="box-error" class="error-text" hidden></p>
+        </form>
+        <div class="modal-foot">
+          <span class="muted small"></span>
+          <div class="box-actions">
+            <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+            <button class="btn btn-primary" type="submit" form="new-box-form">Add box</button>
+          </div>
+        </div>
       </div>
     </div>
 

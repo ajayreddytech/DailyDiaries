@@ -55,6 +55,10 @@ const ENTRY_KINDS = {
   imprint: { field: "imprintItems", shared: true, doc: "imprint", legacy: () => [] },
   // The reflection questions: one saved list, kept when the day is cleared.
   question: { field: "questionItems", shared: true, doc: "questions", keepOnClear: true, legacy: () => DEFAULT_QUESTIONS.slice() },
+  // Mistakes I Won't Repeat: one saved list for every day. Kept when the page is cleared, because it is a reminder.
+  mistake: { field: "mistakeItems", shared: true, doc: "mistakes", keepOnClear: true, legacy: () => [] },
+  // Daily Goal: written for each day, like gratitude. Each goal is saved as its full promise sentence.
+  goal: { field: "dailyGoalItems", legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
@@ -87,7 +91,9 @@ const entryState = {   // openFor: the day whose list is open (null = closed)
   why: { items: [], editing: false, draft: [] },
   imprint: { items: [], editing: false, draft: [] },
   question: { items: [], editing: false, draft: [] },
-  lesson: { items: [], editing: false, draft: [] }
+  lesson: { items: [], editing: false, draft: [] },
+  mistake: { items: [], editing: false, draft: [] },
+  goal: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
 // Diamond badge with a floating gem, a light sweep and twinkling sparkles (animated in styles.css).
@@ -133,7 +139,10 @@ const dayRef = (uid, key) => doc(db, "users", uid, "days", key);
 const tasksCol = uid => collection(db, "users", uid, "tasks");
 const taskRef = (uid, id) => doc(db, "users", uid, "tasks", id);
 const prefsRef = uid => doc(db, "users", uid, "settings", "blueprint");
-const sharedRef = (uid, kind) => doc(db, "users", uid, "settings", ENTRY_KINDS[kind].doc);
+// Saved lists: the built-in ones live in settings; a custom box keeps its list in its own box document.
+const sharedRef = (uid, kind) => (ENTRY_KINDS[kind].customId
+  ? doc(db, "users", uid, "boxes", ENTRY_KINDS[kind].customId)
+  : doc(db, "users", uid, "settings", ENTRY_KINDS[kind].doc));
 
 /* ==========================================================================
    Date and text helpers (function declarations are hoisted, so they are safe
@@ -215,9 +224,20 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), lesson: $("#lesson-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), lesson: $("#lesson-list") },
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), lesson: $("#lesson-edit") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), lesson: $("#lesson-input"), mistake: $("#mistake-input"), goal: $("#goal-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), lesson: $("#lesson-list"), mistake: $("#mistake-list"), goal: $("#goal-list") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), lesson: $("#lesson-edit"), mistake: $("#mistake-edit"), goal: $("#goal-edit") },
+  boxGrid: $("#box-grid"),
+  openAddBox: $("#open-add-box"),
+  newBox: $("#new-box"),
+  boxForm: $("#new-box-form"),
+  boxTitle: $("#box-title"),
+  boxSub: $("#box-sub"),
+  boxColors: $("#box-colors"),
+  boxError: $("#box-error"),
+  promiseWrap: $("#promise-wrap"),
+  promiseText: $("#promise-text"),
+  promiseInput: $("#promise-input"),
   lessons: $("#lessons"),
   lessonsList: $("#lessons-list"),
   lessonsEmpty: $("#lessons-empty"),
@@ -500,18 +520,30 @@ function startListeners() {
       setEntryButton(kind);
     }, () => {});
   }
+  startBoxes();
+  // My Promise: one statement for every day, shown in the Daily Goal box.
+  promiseUnsub = onSnapshot(promiseRef(user.uid), snap => {
+    if (els.promiseWrap.classList.contains("is-editing")) return;   // keep an open editor's text
+    promiseTemplate = cleanPromise(snap.data()?.template || "");
+    renderPromise();
+  }, () => {});
 }
 
 function stopListeners() {
   if (dayUnsub) dayUnsub();
   if (tasksUnsub) tasksUnsub();
   if (prefsUnsub) prefsUnsub();
+  if (boxesUnsub) boxesUnsub();
+  if (promiseUnsub) promiseUnsub();
+  promiseTemplate = "";
+  renderPromise();
+  for (const kind of Object.keys(ENTRY_KINDS)) if (ENTRY_KINDS[kind].customId) removeCustomBox(kind);
   for (const kind of Object.keys(sharedUnsub)) {
     sharedUnsub[kind]();
     delete sharedUnsub[kind];
     entryState[kind].items = [];
   }
-  dayUnsub = tasksUnsub = prefsUnsub = null;
+  dayUnsub = tasksUnsub = prefsUnsub = boxesUnsub = null;
   tasks = [];
   dayData = {};
   view = null;
@@ -542,9 +574,53 @@ function applyDay() {
 // Commits any open entry editor, so nothing is lost when the page changes or closes.
 // Each save captures its date synchronously, so this is safe to call just before the date changes.
 function flushSave() {
-  return Promise.all(Object.keys(ENTRY_KINDS)
+  const promise = savePromiseEditor();
+  return Promise.all([promise, ...Object.keys(ENTRY_KINDS)
     .filter(kind => entryState[kind].editing)
-    .map(kind => finishEntryEdit(kind)));
+    .map(kind => finishEntryEdit(kind))]);
+}
+
+// Opens or closes My Promise's editor (the Daily Goal edit button opens it with the goal list).
+function showPromiseEditor(open) {
+  els.promiseWrap.classList.toggle("is-editing", open);
+  els.promiseText.hidden = open;
+  els.promiseInput.hidden = !open;
+  if (open) els.promiseInput.value = promiseTemplate;
+  renderPromise();
+  // Sized after the panel is shown: a hidden box has no height to measure.
+  if (open) fitEntryInput(els.promiseInput);
+}
+
+// Saves what is in the promise editor, if it is open.
+async function savePromiseEditor() {
+  if (!els.promiseWrap.classList.contains("is-editing")) return;
+  const template = cleanPromise(els.promiseInput.value);
+  promiseTemplate = template;
+  showPromiseEditor(false);
+  if (!user) return;
+  try {
+    await setDoc(promiseRef(user.uid), { template, updatedAt: serverTimestamp() }, { merge: true });
+  } catch (err) {
+    toast("Could not save My Promise: " + err.message, 4000);
+  }
+}
+
+// Daily Goal's edit button: the first press opens My Promise and the goal list. The second press saves both,
+// then turns any goal still in the box into a goal written into the new promise.
+async function toggleGoalEdit() {
+  const s = entryState.goal;
+  if (!s.editing) {
+    if (isLockedDay()) return;
+    showPromiseEditor(true);
+    s.editing = true;
+    s.draft = s.items.slice();
+    renderEntries("goal");
+    setEntryButton("goal");
+    return;
+  }
+  await savePromiseEditor();
+  await finishEntryEdit("goal");
+  if (els.entryInput.goal.value.trim()) await addEntryFromInput("goal");
 }
 
 
@@ -610,6 +686,46 @@ function tidyQuestion(raw) {
   s = s.replace(/^[a-z]/, c => c.toUpperCase());
   if (!/[.?!]$/.test(s)) s += QUESTION_START.test(s) ? "?" : ".";
   return s;
+}
+
+// My Promise: the statement every daily goal is written into. {goal} marks where today's goal goes.
+// Saved once for the account (users/{uid}/settings/promise). Goals already saved keep their wording.
+// The goal statement is empty until one is added. Until then, each goal is saved as typed.
+let promiseTemplate = "";
+let promiseUnsub = null;
+const promiseRef = uid => doc(db, "users", uid, "settings", "promise");
+
+// Any form of the placeholder: {goal}, {Goal}, {} or { }. Only the first one is kept, as {goal}.
+const PROMISE_PLACEHOLDER = /\{\s*(?:goal)?\s*\}/gi;
+// Keeps one {goal} placeholder. A statement without one gets the goal added at the end.
+function cleanPromise(raw) {
+  let t = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  let seen = false;
+  t = t.replace(PROMISE_PLACEHOLDER, () => {
+    if (seen) return "";
+    seen = true;
+    return "{goal}";
+  }).replace(/\s+([,.;:!?])/g, "$1").replace(/\s+/g, " ").trim();
+  return seen ? t : `${t} {goal}`;
+}
+
+// Puts today's goal into the statement's {goal} place. The goal is lower-cased at the start, unless it begins with "I".
+function dailyGoalStatement(raw) {
+  let goal = tidyText(raw).replace(/[.!?]+$/, "").trim();
+  if (!goal) return "";
+  if (!promiseTemplate) return goal + ".";
+  goal = goal.replace(/^(\p{Lu})(\p{Ll})/u, (m, a, b) => a.toLowerCase() + b);
+  return promiseTemplate.replace("{goal}", () => goal);
+}
+
+// The statement is hidden unless it is being edited, or a goal is typed in the box. Then it shows that goal filled in.
+function renderPromise() {
+  const editing = els.promiseWrap.classList.contains("is-editing");
+  const typed = els.entryInput.goal.value.trim();
+  const preview = !editing && promiseTemplate && typed ? dailyGoalStatement(typed) : "";
+  els.promiseText.textContent = preview;
+  els.promiseWrap.hidden = !editing && !preview;
 }
 
 // Turns raw entry text into saved entries. Gratitude may hold several "I'm grateful..." sentences.
@@ -883,7 +999,7 @@ syncPairDividers();
 const COLLAPSIBLE_KINDS = new Set(["gratitude", "release"]);
 // Justified line by line (the same as Gratitude and Let It Go): Gratitude and Let It Go.
 // Left-aligned: My Why, Affirmations, Pray, Imprint, Lessons learned and the Reflection questions.
-const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "lesson", "question"]);
+const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "lesson", "question", "mistake", "goal"]);
 const JUSTIFIED_KINDS = new Set(Object.keys(ENTRY_KINDS).filter(k => !LEFT_ALIGNED_KINDS.has(k)));
 function renderEntries(kind) {
   const s = entryState[kind];
@@ -950,6 +1066,7 @@ function setEntryButton(kind) {
 }
 
 async function toggleEntryEdit(kind) {
+  if (kind === "goal") return toggleGoalEdit();
   if (!entryState[kind].editing && isLockedDay()) return;
   if (!entryState[kind].editing) {
     const s = entryState[kind];
@@ -976,8 +1093,9 @@ async function finishEntryEdit(kind) {
 async function addEntryFromInput(kind) {
   const input = els.entryInput[kind];
   if (isLockedDay()) { input.value = ""; return; }
-  const parts = cleanEntries(kind, [input.value]);
+  const parts = kind === "goal" ? [dailyGoalStatement(input.value)].filter(Boolean) : cleanEntries(kind, [input.value]);
   input.value = "";
+  if (kind === "goal") renderPromise();   // the box is empty again, so the statement hides
   if (!parts.length) return;
   const s = entryState[kind];
   if (s.editing) {
@@ -1012,7 +1130,8 @@ async function saveEntries(kind, items) {
 // Static text boxes: the phone's Enter key says "Enter" (not "Next"), so it saves rather than jumping on.
 document.querySelectorAll('input[type="text"]').forEach(box => { box.enterKeyHint = "enter"; });
 
-for (const kind of Object.keys(ENTRY_KINDS)) {
+// Wires one entry box (built-in or custom): its form, Enter key, and edit button.
+function wireEntryKind(kind) {
   const input = els.entryInput[kind];
   // Each box sits in a form, so the phone keyboard's Enter (or Done) key submits it and saves the entry.
   const form = el("form", { class: "entry-form", autocomplete: "off", onsubmit: e => { e.preventDefault(); addEntryFromInput(kind); } });
@@ -1027,6 +1146,7 @@ for (const kind of Object.keys(ENTRY_KINDS)) {
   });
   els.entryEdit[kind].addEventListener("click", () => toggleEntryEdit(kind));
 }
+for (const kind of Object.keys(ENTRY_KINDS)) wireEntryKind(kind);
 
 /* ==========================================================================
    Date navigation
@@ -1217,6 +1337,9 @@ taskSpeech = attachSpeech($('[data-speech="task"]'), els.taskInput);
 attachSpeech($('[data-speech="gratitude"]'), els.entryInput.gratitude, () => addEntryFromInput("gratitude"));
 attachSpeech($('[data-speech="release"]'), els.entryInput.release, () => addEntryFromInput("release"));
 attachSpeech($('[data-speech="lesson"]'), els.entryInput.lesson, () => addEntryFromInput("lesson"));
+attachSpeech($('[data-speech="goal"]'), els.entryInput.goal, () => addEntryFromInput("goal"));
+// While a goal is typed, the statement shows it filled in.
+els.entryInput.goal.addEventListener("input", renderPromise);
 
 /* ==========================================================================
    Rating (medal names, original names underneath)
@@ -1303,7 +1426,7 @@ function renderSubmitState() {
 // The pre-performance blueprint (the tasks) is not touched.
 els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
-  if (!window.confirm("Clear? Gratitude, letting go, the why, affirmations, prayers, imprint and the rating will be removed. Your blueprint tasks are kept.")) return;
+  if (!window.confirm("Clear? Gratitude, letting go, the daily goal, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
   for (const kind of Object.keys(ENTRY_KINDS)) {
     if (ENTRY_KINDS[kind].keepOnClear) continue;
     const s = entryState[kind];
@@ -2488,6 +2611,150 @@ function closeLessons() {
 els.openLessons.addEventListener("click", openLessons);
 els.lessons.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeLessons));
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.lessons.hidden) closeLessons(); });
+
+/* ==========================================================================
+   Custom boxes: the user adds their own from the account menu ("Add a box").
+   Each box is one document (users/{uid}/boxes/{id}) with its name, line,
+   colour and saved list. It works like Imprint: edit, drag to reorder, delete.
+   ========================================================================== */
+
+const BOX_COLORS = ["#F87171", "#FDE047", "#A3E635", "#38BDF8", "#E879F9", "#818CF8", "#2DD4BF", "#94A3B8"];
+const boxKind = id => "box:" + id;
+let boxesUnsub = null;
+let newBoxColor = BOX_COLORS[0];
+
+// Keeps the boxes on screen in step with the account: new ones appear, removed ones go, and each list shows its saved entries.
+function startBoxes() {
+  boxesUnsub = onSnapshot(collection(db, "users", user.uid, "boxes"), snap => {
+    const docs = snap.docs.slice().sort((a, b) => (a.data().createdAt ?? 0) - (b.data().createdAt ?? 0));
+    const ids = new Set(docs.map(d => boxKind(d.id)));
+    for (const kind of Object.keys(ENTRY_KINDS)) {
+      if (ENTRY_KINDS[kind].customId && !ids.has(kind)) removeCustomBox(kind);
+    }
+    for (const d of docs) {
+      const kind = boxKind(d.id);
+      if (ENTRY_KINDS[kind]) updateCustomBox(kind, d.data());
+      else addCustomBox(d.id, d.data());
+    }
+  }, err => toast("Could not load your boxes: " + err.message, 4000));
+}
+
+// Builds one box and wires it the same way as the built-in lists.
+function addCustomBox(id, data) {
+  const kind = boxKind(id);
+  ENTRY_KINDS[kind] = { field: "items", shared: true, customId: id, keepOnClear: true, legacy: () => [] };
+  entryState[kind] = { items: [], editing: false, draft: [] };
+  const card = buildCustomCard(id, data);
+  els.boxGrid.append(card);
+  els.entryInput[kind] = card.querySelector("input");
+  els.entryList[kind] = card.querySelector(".numbered-list");
+  els.entryEdit[kind] = card.querySelector(".entry-edit-btn:not(.box-remove)");
+  wireEntryKind(kind);
+  updateCustomBox(kind, data);
+}
+
+// Takes the saved entries for a box, unless its editor is open (its draft is kept).
+function updateCustomBox(kind, data) {
+  const s = entryState[kind];
+  if (!s || s.editing) return;
+  s.items = Array.isArray(data.items) ? data.items : [];
+  renderEntries(kind);
+  setEntryButton(kind);
+}
+
+function removeCustomBox(kind) {
+  els.entryList[kind].closest(".card").remove();
+  delete els.entryInput[kind];
+  delete els.entryList[kind];
+  delete els.entryEdit[kind];
+  delete entryState[kind];
+  delete ENTRY_KINDS[kind];
+}
+
+// The same card as Imprint: header with edit and remove, the entry box, and the list.
+function buildCustomCard(id, data) {
+  const title = data.title || "Untitled box";
+  const color = data.color || BOX_COLORS[0];
+  const titleId = "box-title-" + id;
+  const titleEl = el("h2", { id: titleId, class: "card-title", text: title });
+  const editBtn = el("button", { type: "button", class: "icon-btn entry-edit-btn", "aria-label": "Edit " + title, title: "Edit" });
+  editBtn.innerHTML = PENCIL_SVG;
+  const removeBtn = el("button", {
+    type: "button", class: "icon-btn entry-edit-btn box-remove", "aria-label": "Remove box " + title, title: "Remove box",
+    onclick: () => removeBox(id, title)
+  });
+  removeBtn.innerHTML = TRASH_SVG;
+  const input = el("input", { class: "input", type: "text", maxlength: 500, placeholder: "Write an entry, then press Enter", "aria-label": "New entry in " + title });
+  const list = el("ul", { class: "numbered-list star-list" });
+  return el("section", {
+    class: "card day-lockable entry-card box-card", "aria-labelledby": titleId,
+    style: { "--card-c": color, "--title-c": `color-mix(in srgb, ${color} 45%, white)` }
+  },
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("div", { class: "card-title-row" }, titleEl, el("div", { class: "card-tools" }, editBtn, removeBtn)),
+        data.sub ? el("p", { class: "card-sub", text: data.sub }) : null)),
+    el("div", { class: "entry-input-row" }, input),
+    el("div", { class: "numbered-wrap" }, el("h3", { class: "mini-title", text: "Your entries" }), list)
+  );
+}
+
+async function removeBox(id, title) {
+  if (!user) return;
+  if (!window.confirm(`Remove the box "${title}" and every entry in it?`)) return;
+  try {
+    await deleteDoc(doc(db, "users", user.uid, "boxes", id));
+    toast("Box removed.", 2200);
+  } catch (err) {
+    toast("Could not remove the box: " + err.message);
+  }
+}
+
+function renderBoxColors() {
+  els.boxColors.innerHTML = "";
+  for (const c of BOX_COLORS) {
+    els.boxColors.append(el("button", {
+      type: "button", class: "m-color", role: "radio", title: c, "aria-label": "Colour " + c,
+      "aria-checked": String(c === newBoxColor), style: { "--c": c },
+      onclick: () => { newBoxColor = c; renderBoxColors(); }
+    }));
+  }
+}
+
+function openNewBox() {
+  if (!user) return;
+  els.userMenuPop.hidden = true;
+  els.boxForm.reset();
+  els.boxError.hidden = true;
+  newBoxColor = BOX_COLORS[0];
+  renderBoxColors();
+  els.newBox.hidden = false;
+  els.boxTitle.focus();
+}
+
+function closeNewBox() { els.newBox.hidden = true; }
+
+els.openAddBox.addEventListener("click", openNewBox);
+els.newBox.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeNewBox));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.newBox.hidden) closeNewBox(); });
+
+els.boxForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!user) return;
+  const title = els.boxTitle.value.replace(/\s+/g, " ").trim();
+  if (!title) { els.boxError.textContent = "Give the box a name."; els.boxError.hidden = false; return; }
+  const sub = els.boxSub.value.replace(/\s+/g, " ").trim();
+  try {
+    await setDoc(doc(collection(db, "users", user.uid, "boxes")), {
+      title, sub, color: newBoxColor, items: [], createdAt: Date.now(), updatedAt: serverTimestamp()
+    });
+    closeNewBox();
+    toast(`"${title}" added.`, 2400);
+  } catch (err) {
+    els.boxError.textContent = "Could not add the box: " + err.message;
+    els.boxError.hidden = false;
+  }
+});
 
 function closeStars() {
   els.stars.hidden = true;
