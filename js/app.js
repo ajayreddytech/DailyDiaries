@@ -1454,7 +1454,7 @@ function renderSubmitState() {
 // The pre-performance blueprint (the tasks) is not touched.
 els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
-  if (!window.confirm("Clear? Gratitude, letting go, the daily goal, the day ahead, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, life lessons, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
+  if (!window.confirm("Clear? Gratitude, letting go, the day ahead, the day goals and priorities, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, life lessons, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
   for (const kind of Object.keys(ENTRY_KINDS)) {
     if (ENTRY_KINDS[kind].keepOnClear) continue;
     const s = entryState[kind];

@@ -377,36 +377,6 @@
 
       <!-- A dotted divider after Life Lessons: full width, on laptops and phones. -->
       <div class="divider divider-dots life-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
-      <!-- Daily Goal: written for one day. Each goal you type becomes a promise with the 8 PM deadline. -->
-      <section class="card day-lockable entry-card" id="goal-card" style="--card-c: #FDE047; --title-c: #FEF08A" aria-labelledby="goal-title">
-        <div class="card-head">
-          <div>
-            <div class="card-title-row">
-              <h2 id="goal-title" class="card-title">Daily Goal</h2>
-              <div class="card-tools">
-                <button type="button" class="icon-btn entry-edit-btn" id="goal-edit" aria-label="Edit daily goals" title="Edit daily goals">
-                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
-                </button>
-                <button class="mic-btn" data-speech="goal" aria-label="Start voice input for daily goals" title="Speak">
-                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-                </button>
-              </div>
-            </div>
-            <p class="card-sub">Write your goal for today and press Enter. It is written out as a promise to yourself.</p>
-          </div>
-        </div>
-        <div class="entry-input-row">
-          <input id="goal-input" class="input" type="text" spellcheck="true" lang="en" maxlength="300" placeholder="Write today's goal, then press Enter" aria-label="New daily goal" />
-        </div>
-        <div class="promise-wrap" id="promise-wrap" hidden>
-          <p id="promise-text" class="promise-text"></p>
-          <textarea id="promise-input" class="input entry-input" rows="2" maxlength="300" hidden placeholder="Write your statement. Put {goal} where the goal goes." aria-label="Goal statement"></textarea>
-        </div>
-        <div class="numbered-wrap">
-          <h3 class="mini-title">Today's goals</h3>
-          <ul id="goal-list" class="numbered-list star-list"></ul>
-        </div>
-      </section>
       <!-- My beautiful day ahead: a daily entry card, like Daily Goal. What the day looks like, and how to make it happen. -->
       <section class="card day-lockable entry-card" id="day-ahead-card" style="--card-c: #6EE7B7; --title-c: #A7F3D0" aria-labelledby="day-ahead-title">
         <div class="card-head">
@@ -431,6 +401,36 @@
         <div class="numbered-wrap">
           <h3 class="mini-title">My plan for the day</h3>
           <ul id="day-ahead-list" class="numbered-list star-list"></ul>
+        </div>
+      </section>
+      <!-- Day goals and priorities: written for one day. Each goal you type becomes a promise with the 8 PM deadline. -->
+      <section class="card day-lockable entry-card" id="goal-card" style="--card-c: #FDE047; --title-c: #FEF08A" aria-labelledby="goal-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="goal-title" class="card-title">Day goals and priorities</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="goal-edit" aria-label="Edit daily goals" title="Edit daily goals">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="goal" aria-label="Start voice input for daily goals" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">Write the goals for today in order of priority, and press Enter. Each one becomes a promise to yourself.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="goal-input" class="input" type="text" spellcheck="true" lang="en" maxlength="300" placeholder="Write today's goal, then press Enter" aria-label="New daily goal" />
+        </div>
+        <div class="promise-wrap" id="promise-wrap" hidden>
+          <p id="promise-text" class="promise-text"></p>
+          <textarea id="promise-input" class="input entry-input" rows="2" maxlength="300" hidden placeholder="Write your statement. Put {goal} where the goal goes." aria-label="Goal statement"></textarea>
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">Today's goals</h3>
+          <ul id="goal-list" class="numbered-list star-list"></ul>
         </div>
       </section>
       </div>
