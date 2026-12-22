@@ -47,7 +47,6 @@ const RATINGS = [
 
 // The two entry lists. Each one is saved as an array on the day's page.
 const ENTRY_KINDS = {
-  lesson: { field: "lessonItems", legacy: () => [] },   // per day, like gratitude
   // Affirmations are one saved list for every day (shared), not a list per day.
   affirmation: { field: "affirmationItems", shared: true, doc: "affirmations", legacy: () => [] },
   pray: { field: "prayItems", shared: true, doc: "pray", legacy: () => [] },
@@ -55,8 +54,10 @@ const ENTRY_KINDS = {
   imprint: { field: "imprintItems", shared: true, doc: "imprint", legacy: () => [] },
   // The reflection questions: one saved list, kept when the day is cleared.
   question: { field: "questionItems", shared: true, doc: "questions", keepOnClear: true, legacy: () => DEFAULT_QUESTIONS.slice() },
-  // Mistakes I Won't Repeat: one saved list for every day. Kept when the page is cleared, because it is a reminder.
+  // Mistakes that cost me my life: one saved list for every day. Kept when the page is cleared, because it is a reminder.
   mistake: { field: "mistakeItems", shared: true, doc: "mistakes", keepOnClear: true, legacy: () => [] },
+  // Life Lessons: one saved list for every day. Kept when the page is cleared, like Mistakes.
+  live: { field: "liveLessonItems", shared: true, doc: "liveLessons", keepOnClear: true, legacy: () => [] },
   // Daily Goal: written for each day, like gratitude. Each goal is saved as its full promise sentence.
   goal: { field: "dailyGoalItems", legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
@@ -91,7 +92,7 @@ const entryState = {   // openFor: the day whose list is open (null = closed)
   why: { items: [], editing: false, draft: [] },
   imprint: { items: [], editing: false, draft: [] },
   question: { items: [], editing: false, draft: [] },
-  lesson: { items: [], editing: false, draft: [] },
+  live: { items: [], editing: false, draft: [] },
   mistake: { items: [], editing: false, draft: [] },
   goal: { items: [], editing: false, draft: [] }
 };
@@ -224,9 +225,9 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), lesson: $("#lesson-input"), mistake: $("#mistake-input"), goal: $("#goal-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), lesson: $("#lesson-list"), mistake: $("#mistake-list"), goal: $("#goal-list") },
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), lesson: $("#lesson-edit"), mistake: $("#mistake-edit"), goal: $("#goal-edit") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), live: $("#live-input"), mistake: $("#mistake-input"), goal: $("#goal-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), live: $("#live-list"), mistake: $("#mistake-list"), goal: $("#goal-list") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), live: $("#live-edit"), mistake: $("#mistake-edit"), goal: $("#goal-edit") },
   boxGrid: $("#box-grid"),
   openAddBox: $("#open-add-box"),
   newBox: $("#new-box"),
@@ -238,11 +239,6 @@ const els = {
   promiseWrap: $("#promise-wrap"),
   promiseText: $("#promise-text"),
   promiseInput: $("#promise-input"),
-  lessons: $("#lessons"),
-  lessonsList: $("#lessons-list"),
-  lessonsEmpty: $("#lessons-empty"),
-  lessonsCount: $("#lessons-count"),
-  openLessons: $("#open-lessons"),
   viewDump: $("#view-dump"),
   viewPrioritize: $("#view-prioritize"),
   viewBuckets: $("#view-buckets"),
@@ -738,6 +734,7 @@ function cleanEntries(kind, texts) {
   });
 }
 
+const MIC_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
 const PENCIL_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>`;
 const CHECK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>`;
 
@@ -985,9 +982,9 @@ const phoneMedia = window.matchMedia("(max-width: 899px)");
 function syncPairDividers() {
   document.querySelectorAll(".pair-divider").forEach(d => d.remove());
   if (!phoneMedia.matches) return;
-  // Gratitude, Why, Pray, Lessons: each is followed by a divider (the others already have one).
+  // Gratitude, Why, Pray: each is followed by a divider (the others already have one).
   // Find every target first: inserting one divider moves the positions of the others.
-  const targets = [".pair-c > :nth-child(1)", ".pair-a > :nth-child(1)", ".pair-a > :nth-child(4)", ".pair-b > :nth-child(1)"]
+  const targets = [".pair-c > :nth-child(1)", ".pair-a > :nth-child(1)", ".pair-a > :nth-child(4)"]
     .map(sel => document.querySelector(sel)).filter(Boolean);
   targets.forEach(node => node.insertAdjacentHTML("afterend", DOT_DIVIDER));
 }
@@ -998,8 +995,8 @@ syncPairDividers();
 // The list opens when you log something in it, and closes again on another day or after a reload.
 const COLLAPSIBLE_KINDS = new Set(["gratitude", "release"]);
 // Justified line by line (the same as Gratitude and Let It Go): Gratitude and Let It Go.
-// Left-aligned: My Why, Affirmations, Pray, Imprint, Lessons learned and the Reflection questions.
-const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "lesson", "question", "mistake", "goal"]);
+// Left-aligned: My Why, Affirmations, Pray, Imprint, Life Lessons and the Reflection questions.
+const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "live", "question", "mistake", "goal"]);
 const JUSTIFIED_KINDS = new Set(Object.keys(ENTRY_KINDS).filter(k => !LEFT_ALIGNED_KINDS.has(k)));
 function renderEntries(kind) {
   const s = entryState[kind];
@@ -1336,8 +1333,14 @@ taskSpeech = attachSpeech($('[data-speech="task"]'), els.taskInput);
 // Stopping the mic adds what was said as an entry (tidied up first).
 attachSpeech($('[data-speech="gratitude"]'), els.entryInput.gratitude, () => addEntryFromInput("gratitude"));
 attachSpeech($('[data-speech="release"]'), els.entryInput.release, () => addEntryFromInput("release"));
-attachSpeech($('[data-speech="lesson"]'), els.entryInput.lesson, () => addEntryFromInput("lesson"));
+attachSpeech($('[data-speech="live"]'), els.entryInput.live, () => addEntryFromInput("live"));
 attachSpeech($('[data-speech="goal"]'), els.entryInput.goal, () => addEntryFromInput("goal"));
+attachSpeech($('[data-speech="why"]'), els.entryInput.why, () => addEntryFromInput("why"));
+attachSpeech($('[data-speech="affirmation"]'), els.entryInput.affirmation, () => addEntryFromInput("affirmation"));
+attachSpeech($('[data-speech="pray"]'), els.entryInput.pray, () => addEntryFromInput("pray"));
+attachSpeech($('[data-speech="imprint"]'), els.entryInput.imprint, () => addEntryFromInput("imprint"));
+attachSpeech($('[data-speech="mistake"]'), els.entryInput.mistake, () => addEntryFromInput("mistake"));
+attachSpeech($('[data-speech="question"]'), els.entryInput.question, () => addEntryFromInput("question"));
 // While a goal is typed, the statement shows it filled in.
 els.entryInput.goal.addEventListener("input", renderPromise);
 
@@ -1426,7 +1429,7 @@ function renderSubmitState() {
 // The pre-performance blueprint (the tasks) is not touched.
 els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
-  if (!window.confirm("Clear? Gratitude, letting go, the daily goal, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
+  if (!window.confirm("Clear? Gratitude, letting go, the daily goal, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, life lessons, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
   for (const kind of Object.keys(ENTRY_KINDS)) {
     if (ENTRY_KINDS[kind].keepOnClear) continue;
     const s = entryState[kind];
@@ -2518,99 +2521,6 @@ els.calNext.addEventListener("click", () => {
   renderStarCalendar();
 });
 
-// Lessons window: every day's lessons, newest day first. Each lesson can be edited, deleted and dragged
-// into a new order within its day. Changes are saved to that day's record straight away.
-let lessonDays = [];   // [{ key, items }] as shown in the window
-
-async function openLessons() {
-  if (!user) return;
-  els.userMenuPop.hidden = true;
-  els.userMenuBtn.setAttribute("aria-expanded", "false");
-  els.lessons.hidden = false;
-  document.body.style.overflow = "hidden";
-  els.lessonsList.innerHTML = "";
-  els.lessonsEmpty.hidden = true;
-  els.lessonsCount.textContent = "Loading...";
-  try {
-    const snap = await getDocs(collection(db, "users", user.uid, "days"));
-    lessonDays = snap.docs
-      .map(d => ({ key: d.id, items: Array.isArray(d.data().lessonItems) ? d.data().lessonItems.slice() : [] }))
-      .filter(d => d.items.length)
-      .sort((a, b) => (a.key < b.key ? 1 : -1));
-    renderLessonWindow();
-  } catch (err) {
-    els.lessonsCount.textContent = "";
-    toast("Could not load lessons: " + err.message, 4000);
-  }
-}
-
-function renderLessonWindow() {
-  els.lessonsList.innerHTML = "";
-  for (const d of lessonDays) {
-    const list = el("ul", { class: "numbered-list star-list" });
-    d.items.forEach((text, i) => list.append(lessonRow(d, i, text)));
-    els.lessonsList.append(el("section", { class: "lesson-day" }, el("h3", { class: "mini-title", text: longDate(d.key) }), list));
-    list.querySelectorAll("textarea").forEach(fitEntryInput);
-  }
-  const total = lessonDays.reduce((n, d) => n + d.items.length, 0);
-  els.lessonsCount.textContent = `${total} lesson${total === 1 ? "" : "s"} across ${lessonDays.length} day${lessonDays.length === 1 ? "" : "s"}`;
-  els.lessonsEmpty.hidden = lessonDays.length > 0;
-}
-
-function lessonRow(d, i, text) {
-  const input = el("textarea", {
-    class: "input entry-input", rows: 1, maxlength: 500, "aria-label": "Lesson " + (i + 1),
-    oninput: e => fitEntryInput(e.target),
-    onblur: e => {
-      const v = tidyText(e.target.value);
-      if (!v) { deleteLesson(d, i); return; }
-      if (v !== d.items[i]) { d.items[i] = v; saveLessonDay(d); }
-    },
-    onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } }
-  });
-  input.value = text;
-  const handle = el("button", { type: "button", class: "m-handle", "aria-label": "Drag to reorder", title: "Drag to reorder" });
-  handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
-  const del = el("button", { type: "button", class: "m-del", "aria-label": "Delete lesson", title: "Delete", onclick: () => deleteLesson(d, i) });
-  del.innerHTML = TRASH_SVG;
-  const row = el("li", {}, el("div", { class: "entry-row" }, input, handle, del));
-  handle.addEventListener("pointerdown", e => startLessonDrag(e, row, d));
-  return row;
-}
-
-// Drag a lesson by its handle; letting go puts the day's lessons in the new order and saves them.
-function startLessonDrag(e, row, d) {
-  startReorder(e, row, (order, rows) => {
-    const texts = rows.map(r => r.querySelector("textarea")?.value ?? "");
-    d.items = order.map(i => tidyText(texts[i])).filter(Boolean);
-    saveLessonDay(d);
-    renderLessonWindow();
-  });
-}
-
-function deleteLesson(d, i) {
-  d.items.splice(i, 1);
-  saveLessonDay(d);
-  if (!d.items.length) lessonDays = lessonDays.filter(x => x !== d);
-  renderLessonWindow();
-}
-
-async function saveLessonDay(d) {
-  if (!user) return;
-  try {
-    await setDoc(dayRef(user.uid, d.key), { lessonItems: d.items, updatedAt: serverTimestamp() }, { merge: true });
-  } catch (err) {
-    toast("Could not save lessons: " + err.message, 4000);
-  }
-}
-
-function closeLessons() {
-  els.lessons.hidden = true;
-  document.body.style.overflow = "";
-}
-els.openLessons.addEventListener("click", openLessons);
-els.lessons.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeLessons));
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.lessons.hidden) closeLessons(); });
 
 /* ==========================================================================
    Custom boxes: the user adds their own from the account menu ("Add a box").
@@ -2650,6 +2560,7 @@ function addCustomBox(id, data) {
   els.entryList[kind] = card.querySelector(".numbered-list");
   els.entryEdit[kind] = card.querySelector(".entry-edit-btn:not(.box-remove)");
   wireEntryKind(kind);
+  attachSpeech(card.querySelector(".mic-btn"), input, () => addEntryFromInput(kind));
   updateCustomBox(kind, data);
 }
 
@@ -2679,6 +2590,8 @@ function buildCustomCard(id, data) {
   const titleEl = el("h2", { id: titleId, class: "card-title", text: title });
   const editBtn = el("button", { type: "button", class: "icon-btn entry-edit-btn", "aria-label": "Edit " + title, title: "Edit" });
   editBtn.innerHTML = PENCIL_SVG;
+  const micBtn = el("button", { type: "button", class: "mic-btn", "aria-label": "Start voice input for " + title, title: "Speak" });
+  micBtn.innerHTML = MIC_SVG;
   const removeBtn = el("button", {
     type: "button", class: "icon-btn entry-edit-btn box-remove", "aria-label": "Remove box " + title, title: "Remove box",
     onclick: () => removeBox(id, title)
@@ -2692,7 +2605,7 @@ function buildCustomCard(id, data) {
   },
     el("div", { class: "card-head" },
       el("div", {},
-        el("div", { class: "card-title-row" }, titleEl, el("div", { class: "card-tools" }, editBtn, removeBtn)),
+        el("div", { class: "card-title-row" }, titleEl, el("div", { class: "card-tools" }, editBtn, micBtn, removeBtn)),
         data.sub ? el("p", { class: "card-sub", text: data.sub }) : null)),
     el("div", { class: "entry-input-row" }, input),
     el("div", { class: "numbered-wrap" }, el("h3", { class: "mini-title", text: "Your entries" }), list)

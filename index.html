@@ -97,7 +97,6 @@
           </button>
           <div id="user-menu-pop" class="user-pop" role="menu" hidden>
             <button type="button" class="user-pop-item" id="open-stars" role="menuitem">My Stars</button>
-            <button type="button" class="user-pop-item" id="open-lessons" role="menuitem">Lessons</button>
             <button type="button" class="user-pop-item" id="open-add-box" role="menuitem">Add a box</button>
             <button type="button" class="user-pop-item" id="signout" role="menuitem">Sign out</button>
           </div>
@@ -194,7 +193,7 @@
       <div class="divider divider-dots" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
 
       <div class="pair-grid pair-a">
-      <!-- The Why: a saved list you write once. No mic: you read it out yourself. -->
+      <!-- The Why: a saved list you write once. Voice input is on the mic button. -->
       <section class="card day-lockable entry-card" style="--card-c: #F9A8D4; --title-c: #FBCFE8" aria-labelledby="why-title">
         <div class="card-head">
           <div>
@@ -203,6 +202,9 @@
               <div class="card-tools">
                 <button type="button" class="icon-btn entry-edit-btn" id="why-edit" aria-label="Edit the why" title="Edit the why">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="why" aria-label="Start voice input for my why" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                 </button>
               </div>
             </div>
@@ -220,7 +222,7 @@
         </div>
       </section>
 
-      <!-- Affirmations: a saved list you write once. No mic: you read it out yourself. -->
+      <!-- Affirmations: a saved list you write once. Voice input is on the mic button. -->
       <section class="card day-lockable entry-card" style="--card-c: #86EFAC; --title-c: #BBF7D0" aria-labelledby="affirm-title">
         <div class="card-head">
           <div>
@@ -229,6 +231,9 @@
               <div class="card-tools">
                 <button type="button" class="icon-btn entry-edit-btn" id="affirm-edit" aria-label="Edit affirmations" title="Edit affirmations">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="affirmation" aria-label="Start voice input for affirmations" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                 </button>
               </div>
             </div>
@@ -248,7 +253,7 @@
 
       <!-- Break inside the My Why / Affirmations grid: laptops: full width between the two rows; phones: after Affirmations -->
       <div class="divider divider-dots pair-break" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
-      <!-- Pray: a saved list you write once. No mic: you read it out yourself. -->
+      <!-- Pray: a saved list you write once. Voice input is on the mic button. -->
       <section class="card day-lockable entry-card" style="--card-c: #F5C26B; --title-c: #FDE68A" aria-labelledby="pray-title">
         <div class="card-head">
           <div>
@@ -257,6 +262,9 @@
               <div class="card-tools">
                 <button type="button" class="icon-btn entry-edit-btn" id="pray-edit" aria-label="Edit pray" title="Edit pray">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="pray" aria-label="Start voice input for prayer" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                 </button>
               </div>
             </div>
@@ -274,7 +282,7 @@
         </div>
       </section>
 
-      <!-- Imprints: a saved list you write once. Things to keep telling your mind every day. No mic: you read it out yourself. -->
+      <!-- Imprints: a saved list you write once. Things to keep telling your mind every day. Voice input is on the mic button. -->
       <section class="card day-lockable entry-card" style="--card-c: #A5B4FC; --title-c: #C7D2FE" aria-labelledby="imprint-title">
         <div class="card-head">
           <div>
@@ -283,6 +291,9 @@
               <div class="card-tools">
                 <button type="button" class="icon-btn entry-edit-btn" id="imprint-edit" aria-label="Edit imprint" title="Edit imprint">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="imprint" aria-label="Start voice input for imprint" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                 </button>
               </div>
             </div>
@@ -307,19 +318,22 @@
 
       <!-- Mistakes and Daily Goal, then any boxes the user adds from the account menu (they are added to this grid). -->
       <div class="pair-grid pair-d" id="box-grid">
-      <!-- Mistakes I Won't Repeat: a saved list you write once. Shared, so it is kept when the page is cleared. No mic: you read it out yourself. -->
+      <!-- Mistakes that cost me my life: a saved list you write once. Shared, so it is kept when the page is cleared. Voice input is on the mic button. -->
       <section class="card day-lockable entry-card" id="mistake-card" style="--card-c: #F87171; --title-c: #FECACA" aria-labelledby="mistake-title">
         <div class="card-head">
           <div>
             <div class="card-title-row">
-              <h2 id="mistake-title" class="card-title">Mistakes I Won't Repeat</h2>
+              <h2 id="mistake-title" class="card-title">Mistakes that cost me my life</h2>
               <div class="card-tools">
                 <button type="button" class="icon-btn entry-edit-btn" id="mistake-edit" aria-label="Edit mistakes" title="Edit mistakes">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
                 </button>
+                <button class="mic-btn" data-speech="mistake" aria-label="Start voice input for mistakes" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
               </div>
             </div>
-            <p class="card-sub">Write each mistake you have made, once, and save it. Read them again often so you do not repeat them.</p>
+            <p class="card-sub">These are the mistakes I have made in my life that have cost me my life, my happiness, my peace, my well-being, and everything. They are the most abominable mistakes I have made, and they are extremely serious.</p>
           </div>
         </div>
         <div class="entry-input-row">
@@ -334,6 +348,35 @@
       <!-- Phones only: a dotted divider between Mistakes and Daily Goal (on laptops they sit side by side). -->
       <div class="divider divider-dots mistake-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
 
+      <!-- Life Lessons: a saved list you write once, the same as Mistakes. Shared, so it is kept when the page is cleared. Speak or type each lesson. -->
+      <section class="card day-lockable entry-card" id="live-card" style="--card-c: #FB923C; --title-c: #FDBA74" aria-labelledby="live-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="live-title" class="card-title">Life Lessons</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="live-edit" aria-label="Edit life lessons" title="Edit life lessons">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="live" aria-label="Start voice input for life lessons" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">Write each lesson you learn, once, and save it. Read them again often.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="live-input" class="input" type="text" spellcheck="true" lang="en" maxlength="500" placeholder="Write a lesson, then press Enter" aria-label="New life lesson" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">My life lessons</h3>
+          <ul id="live-list" class="numbered-list star-list"></ul>
+        </div>
+      </section>
+
+      <!-- Phones only: a dotted divider between Life Lessons and Daily Goal. -->
+      <div class="divider divider-dots mistake-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
       <!-- Daily Goal: written for one day. Each goal you type becomes a promise with the 8 PM deadline. -->
       <section class="card day-lockable entry-card" id="goal-card" style="--card-c: #FDE047; --title-c: #FEF08A" aria-labelledby="goal-title">
         <div class="card-head">
@@ -444,34 +487,6 @@
       <div class="divider divider-dots" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
 
       <div class="pair-grid pair-b">
-      <!-- Lessons learned: a daily entry card, same format as gratitude and letting go -->
-      <section class="card day-lockable entry-card" id="lesson-card" style="--card-c: #FB923C; --title-c: #FDBA74" aria-labelledby="lesson-title">
-        <div class="card-head">
-          <div>
-            <div class="card-title-row">
-              <h2 id="lesson-title" class="card-title">Lessons learned</h2>
-              <div class="card-tools">
-                <button type="button" class="icon-btn entry-edit-btn" id="lesson-edit" aria-label="Edit lessons" title="Edit lessons">
-                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
-                </button>
-                <button class="mic-btn" data-speech="lesson" aria-label="Start voice input for lessons" title="Speak">
-                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-                </button>
-              </div>
-            </div>
-            <p class="card-sub">What did today teach you?</p>
-            
-          </div>
-        </div>
-        <div class="entry-input-row">
-          <input id="lesson-input" class="input" type="text" spellcheck="true" lang="en" maxlength="500" placeholder="Write it, then press Enter" aria-label="New lesson" />
-        </div>
-        <div class="numbered-wrap">
-          <h3 class="mini-title">Your lessons</h3>
-          <ul id="lesson-list" class="numbered-list star-list"></ul>
-          
-        </div>
-      </section>
 
       <!-- Questionnaire: reflective questions to think about during the day. A saved list: add, edit, reorder and delete, like the other lists. -->
       <section class="card day-lockable entry-card" id="reflection-card" style="--card-c: #2DD4BF; --title-c: #A5F3FC" aria-labelledby="questions-title">
@@ -482,6 +497,9 @@
               <div class="card-tools">
                 <button type="button" class="icon-btn entry-edit-btn" id="reflection-edit" aria-label="Edit questions" title="Edit questions">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="question" aria-label="Start voice input for reflection questions" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                 </button>
               </div>
             </div>
@@ -546,22 +564,6 @@
     </div>
 
     <!-- My stars: each rated day, and the tasks completed since the app was started -->
-    <div class="modal lessons-modal" id="lessons" hidden role="dialog" aria-modal="true" aria-labelledby="lessons-title">
-      <div class="modal-backdrop" data-close></div>
-      <div class="modal-panel">
-        <header class="modal-head">
-          <div>
-            <h2 id="lessons-title" class="card-title">Lessons</h2>
-            <p class="card-sub" id="lessons-count"></p>
-          </div>
-          <button class="icon-btn" data-close aria-label="Close">
-            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
-        </header>
-        <div class="lessons-list" id="lessons-list"></div>
-        <p id="lessons-empty" class="empty" hidden>No lessons yet. Write one under Lessons learned on a day's page.</p>
-      </div>
-    </div>
     <div class="modal stars-modal" id="stars" hidden role="dialog" aria-modal="true" aria-labelledby="stars-title">
       <div class="modal-backdrop" data-close></div>
       <div class="modal-panel">
