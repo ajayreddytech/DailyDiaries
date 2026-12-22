@@ -1697,6 +1697,8 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
   /* The dotted break sits full width between the two rows (laptops). On phones it shows after Affirmations. */
   .pair-a > .pair-break { grid-column: 1 / -1; grid-row: 2; }
   .pair-b > :nth-child(1), .pair-b > :nth-child(2) { grid-row: 1; }
+  /* Reflection sits in the middle of the row on laptops (phones: full width, as before). */
+  .pair-b > #reflection-card { grid-column: 1 / -1; justify-self: center; width: calc(50% - clamp(13px, 2vw, 19px)); }
 }
 
 
