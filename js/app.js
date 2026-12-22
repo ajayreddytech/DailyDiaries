@@ -62,6 +62,8 @@ const ENTRY_KINDS = {
   goal: { field: "dailyGoalItems", legacy: () => [] },
   // My beautiful day ahead: written for each day, like Daily Goal.
   dayAhead: { field: "dayAheadItems", legacy: () => [] },
+  // My daily priorities: one saved list for every day. Kept when the page is cleared, like Mistakes.
+  priority: { field: "priorityItems", shared: true, doc: "priorities", keepOnClear: true, legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
@@ -97,7 +99,8 @@ const entryState = {   // openFor: the day whose list is open (null = closed)
   live: { items: [], editing: false, draft: [] },
   mistake: { items: [], editing: false, draft: [] },
   goal: { items: [], editing: false, draft: [] },
-  dayAhead: { items: [], editing: false, draft: [] }
+  dayAhead: { items: [], editing: false, draft: [] },
+  priority: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
 // Diamond badge with a floating gem, a light sweep and twinkling sparkles (animated in styles.css).
@@ -228,9 +231,9 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), live: $("#live-input"), mistake: $("#mistake-input"), goal: $("#goal-input"), dayAhead: $("#day-ahead-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), live: $("#live-list"), mistake: $("#mistake-list"), goal: $("#goal-list"), dayAhead: $("#day-ahead-list") },
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), live: $("#live-edit"), mistake: $("#mistake-edit"), goal: $("#goal-edit"), dayAhead: $("#day-ahead-edit") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), live: $("#live-input"), mistake: $("#mistake-input"), goal: $("#goal-input"), dayAhead: $("#day-ahead-input"), priority: $("#priority-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), live: $("#live-list"), mistake: $("#mistake-list"), goal: $("#goal-list"), dayAhead: $("#day-ahead-list"), priority: $("#priority-list") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), live: $("#live-edit"), mistake: $("#mistake-edit"), goal: $("#goal-edit"), dayAhead: $("#day-ahead-edit"), priority: $("#priority-edit") },
   boxGrid: $("#box-grid"),
   openAddBox: $("#open-add-box"),
   newBox: $("#new-box"),
@@ -1020,7 +1023,7 @@ syncPairDividers();
 const COLLAPSIBLE_KINDS = new Set(["gratitude", "release"]);
 // Justified line by line (the same as Gratitude and Let It Go): Gratitude and Let It Go.
 // Left-aligned: My Why, Affirmations, Pray, Imprint, Life Lessons and the Reflection questions.
-const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "live", "question", "mistake", "goal", "dayAhead"]);
+const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "live", "question", "mistake", "goal", "dayAhead", "priority"]);
 const JUSTIFIED_KINDS = new Set(Object.keys(ENTRY_KINDS).filter(k => !LEFT_ALIGNED_KINDS.has(k)));
 function renderEntries(kind) {
   const s = entryState[kind];
@@ -1359,6 +1362,7 @@ attachSpeech($('[data-speech="gratitude"]'), els.entryInput.gratitude, () => add
 attachSpeech($('[data-speech="release"]'), els.entryInput.release, () => addEntryFromInput("release"));
 attachSpeech($('[data-speech="live"]'), els.entryInput.live, () => addEntryFromInput("live"));
 attachSpeech($('[data-speech="dayAhead"]'), els.entryInput.dayAhead, () => addEntryFromInput("dayAhead"));
+attachSpeech($('[data-speech="priority"]'), els.entryInput.priority, () => addEntryFromInput("priority"));
 attachSpeech($('[data-speech="goal"]'), els.entryInput.goal, () => addEntryFromInput("goal"));
 attachSpeech($('[data-speech="why"]'), els.entryInput.why, () => addEntryFromInput("why"));
 attachSpeech($('[data-speech="affirmation"]'), els.entryInput.affirmation, () => addEntryFromInput("affirmation"));
@@ -1454,7 +1458,7 @@ function renderSubmitState() {
 // The pre-performance blueprint (the tasks) is not touched.
 els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
-  if (!window.confirm("Clear? Gratitude, letting go, the day ahead, the day goals and priorities, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, life lessons, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
+  if (!window.confirm("Clear? Gratitude, letting go, the day ahead, today's goals, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, life lessons, daily priorities, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
   for (const kind of Object.keys(ENTRY_KINDS)) {
     if (ENTRY_KINDS[kind].keepOnClear) continue;
     const s = entryState[kind];
