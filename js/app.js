@@ -773,8 +773,11 @@ function startReorder(e, row, onDrop) {
   const gap = n > 1 ? tops[1] - (tops[0] + heights[0]) : 0;
   const step = heights[from] + gap;   // how far the other rows slide when the dragged row passes them
   const pid = e.pointerId;
-  const startY = e.clientY;
+  // Document coordinates, so a page scroll moves the dragged row with the pointer.
+  let lastY = e.clientY;
+  const startY = e.clientY + window.scrollY;
   let target = from;
+  let scrollFrame = 0;
   row.classList.add("entry-dragging");
   row.style.position = "relative";
   row.style.zIndex = "5";
@@ -784,11 +787,10 @@ function startReorder(e, row, onDrop) {
     r.style.transition = ""; r.style.transform = ""; r.style.position = ""; r.style.zIndex = "";
     r.classList.remove("entry-dragging");
   });
-  const move = ev => {
-    if (ev.pointerId !== pid) return;
+  const update = () => {
     const minDy = -tops[from];
     const maxDy = tops[n - 1] + heights[n - 1] - (tops[from] + heights[from]);
-    const dy = Math.max(minDy, Math.min(maxDy, ev.clientY - startY));
+    const dy = Math.max(minDy, Math.min(maxDy, lastY + window.scrollY - startY));
     row.style.transform = `translateY(${dy}px)`;
     const mid = tops[from] + dy + heights[from] / 2;
     target = 0;
@@ -801,8 +803,27 @@ function startReorder(e, row, onDrop) {
       rows[k].style.transform = shift ? `translateY(${shift}px)` : "";
     }
   };
+  const move = ev => {
+    if (ev.pointerId !== pid) return;
+    lastY = ev.clientY;
+    update();
+  };
+  // Scroll the page while the dragged row is near the top (below the sticky bar) or the bottom of the screen.
+  const EDGE = 90;
+  const autoScroll = () => {
+    const barBottom = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+    const top = barBottom + 8;
+    const bottom = window.innerHeight - 8;
+    let speed = 0;
+    if (lastY < top + EDGE) speed = -Math.min(24, (top + EDGE - lastY) / 3 + 4);
+    else if (lastY > bottom - EDGE) speed = Math.min(24, (lastY - (bottom - EDGE)) / 3 + 4);
+    if (speed) { window.scrollBy(0, speed); update(); }
+    scrollFrame = requestAnimationFrame(autoScroll);
+  };
+  scrollFrame = requestAnimationFrame(autoScroll);
   const finish = (ev, cancelled) => {
     if (ev.pointerId !== pid) return;
+    cancelAnimationFrame(scrollFrame);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", cancel);
