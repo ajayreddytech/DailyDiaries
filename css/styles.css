@@ -1773,6 +1773,7 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
 
 /* The divider between Mistakes and Daily Goal: shown on phones only. */
 .pair-d > .divider.mistake-divider { display: none; }
+.pair-d > .divider.life-divider { grid-column: 1 / -1; }
 @media (max-width: 899px) {
   .pair-d > .divider.mistake-divider { display: flex; }
 }

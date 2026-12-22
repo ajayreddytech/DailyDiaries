@@ -375,8 +375,8 @@
         </div>
       </section>
 
-      <!-- Phones only: a dotted divider between Life Lessons and Daily Goal. -->
-      <div class="divider divider-dots mistake-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
+      <!-- A dotted divider after Life Lessons: full width, on laptops and phones. -->
+      <div class="divider divider-dots life-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
       <!-- Daily Goal: written for one day. Each goal you type becomes a promise with the 8 PM deadline. -->
       <section class="card day-lockable entry-card" id="goal-card" style="--card-c: #FDE047; --title-c: #FEF08A" aria-labelledby="goal-title">
         <div class="card-head">
@@ -405,6 +405,32 @@
         <div class="numbered-wrap">
           <h3 class="mini-title">Today's goals</h3>
           <ul id="goal-list" class="numbered-list star-list"></ul>
+        </div>
+      </section>
+      <!-- My beautiful day ahead: a daily entry card, like Daily Goal. What the day looks like, and how to make it happen. -->
+      <section class="card day-lockable entry-card" id="day-ahead-card" style="--card-c: #6EE7B7; --title-c: #A7F3D0" aria-labelledby="day-ahead-title">
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="day-ahead-title" class="card-title">My beautiful day ahead</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="day-ahead-edit" aria-label="Edit my beautiful day ahead" title="Edit">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="dayAhead" aria-label="Start voice input for my beautiful day ahead" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">What my beautiful day ahead looks like, and how I will make it happen.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="day-ahead-input" class="input" type="text" spellcheck="true" lang="en" maxlength="500" placeholder="Write a part of your day, then press Enter" aria-label="New part of the day ahead" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">My plan for the day</h3>
+          <ul id="day-ahead-list" class="numbered-list star-list"></ul>
         </div>
       </section>
       </div>
