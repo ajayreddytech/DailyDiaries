@@ -1699,6 +1699,9 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
   .pair-b > :nth-child(1), .pair-b > :nth-child(2) { grid-row: 1; }
   /* Reflection sits in the middle of the row on laptops (phones: full width, as before). */
   .pair-b > #reflection-card { grid-column: 1 / -1; justify-self: center; width: calc(50% - clamp(13px, 2vw, 19px)); }
+  /* My Beautiful Day Ahead and Today's Goals: one above the other, centred, with a divider between. */
+  .pair-d > #day-ahead-card, .pair-d > #goal-card { grid-column: 1 / -1; justify-self: center; width: calc(50% - clamp(13px, 2vw, 19px)); }
+  .pair-d > .divider.day-goal-divider { grid-column: 1 / -1; }
 }
 
 
