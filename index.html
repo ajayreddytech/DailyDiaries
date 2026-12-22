@@ -403,7 +403,7 @@
           <ul id="day-ahead-list" class="numbered-list star-list"></ul>
         </div>
       </section>
-      <!-- Day goals and priorities: written for one day. Each goal you type becomes a promise with the 8 PM deadline. -->
+      <!-- Today's goals: written for one day, like any other box. -->
       <section class="card day-lockable entry-card" id="goal-card" style="--card-c: #FDE047; --title-c: #FEF08A" aria-labelledby="goal-title">
         <div class="card-head">
           <div>
@@ -418,15 +418,11 @@
                 </button>
               </div>
             </div>
-            <p class="card-sub">Write the goals for today in order of priority, and press Enter. Each one becomes a promise to yourself.</p>
+            <p class="card-sub">Write the goals for today in order of priority, and press Enter.</p>
           </div>
         </div>
         <div class="entry-input-row">
           <input id="goal-input" class="input" type="text" spellcheck="true" lang="en" maxlength="300" placeholder="Write today's goal, then press Enter" aria-label="New daily goal" />
-        </div>
-        <div class="promise-wrap" id="promise-wrap" hidden>
-          <p id="promise-text" class="promise-text"></p>
-          <textarea id="promise-input" class="input entry-input" rows="2" maxlength="300" hidden placeholder="Write your statement. Put {goal} where the goal goes." aria-label="Goal statement"></textarea>
         </div>
         <div class="numbered-wrap">
           <h3 class="mini-title">Today's goals</h3>

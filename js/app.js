@@ -58,7 +58,7 @@ const ENTRY_KINDS = {
   mistake: { field: "mistakeItems", shared: true, doc: "mistakes", keepOnClear: true, legacy: () => [] },
   // Life Lessons: one saved list for every day. Kept when the page is cleared, like Mistakes.
   live: { field: "liveLessonItems", shared: true, doc: "liveLessons", keepOnClear: true, legacy: () => [] },
-  // Daily Goal: written for each day, like gratitude. Each goal is saved as its full promise sentence.
+  // Today's goals: written for each day, like gratitude.
   goal: { field: "dailyGoalItems", legacy: () => [] },
   // My beautiful day ahead: written for each day, like Daily Goal.
   dayAhead: { field: "dayAheadItems", legacy: () => [] },
@@ -239,9 +239,6 @@ const els = {
   boxSub: $("#box-sub"),
   boxColors: $("#box-colors"),
   boxError: $("#box-error"),
-  promiseWrap: $("#promise-wrap"),
-  promiseText: $("#promise-text"),
-  promiseInput: $("#promise-input"),
   viewDump: $("#view-dump"),
   viewPrioritize: $("#view-prioritize"),
   viewBuckets: $("#view-buckets"),
@@ -520,12 +517,6 @@ function startListeners() {
     }, () => {});
   }
   startBoxes();
-  // My Promise: one statement for every day, shown in the Daily Goal box.
-  promiseUnsub = onSnapshot(promiseRef(user.uid), snap => {
-    if (els.promiseWrap.classList.contains("is-editing")) return;   // keep an open editor's text
-    promiseTemplate = cleanPromise(snap.data()?.template || "");
-    renderPromise();
-  }, () => {});
 }
 
 function stopListeners() {
@@ -533,9 +524,6 @@ function stopListeners() {
   if (tasksUnsub) tasksUnsub();
   if (prefsUnsub) prefsUnsub();
   if (boxesUnsub) boxesUnsub();
-  if (promiseUnsub) promiseUnsub();
-  promiseTemplate = "";
-  renderPromise();
   for (const kind of Object.keys(ENTRY_KINDS)) if (ENTRY_KINDS[kind].customId) removeCustomBox(kind);
   for (const kind of Object.keys(sharedUnsub)) {
     sharedUnsub[kind]();
@@ -573,55 +561,10 @@ function applyDay() {
 // Commits any open entry editor, so nothing is lost when the page changes or closes.
 // Each save captures its date synchronously, so this is safe to call just before the date changes.
 function flushSave() {
-  const promise = savePromiseEditor();
-  return Promise.all([promise, ...Object.keys(ENTRY_KINDS)
+  return Promise.all([...Object.keys(ENTRY_KINDS)
     .filter(kind => entryState[kind].editing)
     .map(kind => finishEntryEdit(kind))]);
 }
-
-// Opens or closes My Promise's editor (the Daily Goal edit button opens it with the goal list).
-function showPromiseEditor(open) {
-  els.promiseWrap.classList.toggle("is-editing", open);
-  els.promiseText.hidden = open;
-  els.promiseInput.hidden = !open;
-  if (open) els.promiseInput.value = promiseTemplate;
-  renderPromise();
-  // Sized after the panel is shown: a hidden box has no height to measure.
-  if (open) fitEntryInput(els.promiseInput);
-}
-
-// Saves what is in the promise editor, if it is open.
-async function savePromiseEditor() {
-  if (!els.promiseWrap.classList.contains("is-editing")) return;
-  const template = cleanPromise(els.promiseInput.value);
-  promiseTemplate = template;
-  showPromiseEditor(false);
-  if (!user) return;
-  try {
-    await setDoc(promiseRef(user.uid), { template, updatedAt: serverTimestamp() }, { merge: true });
-  } catch (err) {
-    toast("Could not save My Promise: " + err.message, 4000);
-  }
-}
-
-// Daily Goal's edit button: the first press opens My Promise and the goal list. The second press saves both,
-// then turns any goal still in the box into a goal written into the new promise.
-async function toggleGoalEdit() {
-  const s = entryState.goal;
-  if (!s.editing) {
-    if (isLockedDay()) return;
-    showPromiseEditor(true);
-    s.editing = true;
-    s.draft = s.items.slice();
-    renderEntries("goal");
-    setEntryButton("goal");
-    return;
-  }
-  await savePromiseEditor();
-  await finishEntryEdit("goal");
-  if (els.entryInput.goal.value.trim()) await addEntryFromInput("goal");
-}
-
 
 // Leaving or hiding the app saves whatever is open: entry editors, and a task whose text is being edited.
 // Blurring the box runs its own save.
@@ -685,46 +628,6 @@ function tidyQuestion(raw) {
   s = s.replace(/^[a-z]/, c => c.toUpperCase());
   if (!/[.?!]$/.test(s)) s += QUESTION_START.test(s) ? "?" : ".";
   return s;
-}
-
-// My Promise: the statement every daily goal is written into. {goal} marks where today's goal goes.
-// Saved once for the account (users/{uid}/settings/promise). Goals already saved keep their wording.
-// The goal statement is empty until one is added. Until then, each goal is saved as typed.
-let promiseTemplate = "";
-let promiseUnsub = null;
-const promiseRef = uid => doc(db, "users", uid, "settings", "promise");
-
-// Any form of the placeholder: {goal}, {Goal}, {} or { }. Only the first one is kept, as {goal}.
-const PROMISE_PLACEHOLDER = /\{\s*(?:goal)?\s*\}/gi;
-// Keeps one {goal} placeholder. A statement without one gets the goal added at the end.
-function cleanPromise(raw) {
-  let t = String(raw ?? "").replace(/\s+/g, " ").trim();
-  if (!t) return "";
-  let seen = false;
-  t = t.replace(PROMISE_PLACEHOLDER, () => {
-    if (seen) return "";
-    seen = true;
-    return "{goal}";
-  }).replace(/\s+([,.;:!?])/g, "$1").replace(/\s+/g, " ").trim();
-  return seen ? t : `${t} {goal}`;
-}
-
-// Puts today's goal into the statement's {goal} place. The goal is lower-cased at the start, unless it begins with "I".
-function dailyGoalStatement(raw) {
-  let goal = tidyText(raw).replace(/[.!?]+$/, "").trim();
-  if (!goal) return "";
-  if (!promiseTemplate) return goal + ".";
-  goal = goal.replace(/^(\p{Lu})(\p{Ll})/u, (m, a, b) => a.toLowerCase() + b);
-  return promiseTemplate.replace("{goal}", () => goal);
-}
-
-// The statement is hidden unless it is being edited, or a goal is typed in the box. Then it shows that goal filled in.
-function renderPromise() {
-  const editing = els.promiseWrap.classList.contains("is-editing");
-  const typed = els.entryInput.goal.value.trim();
-  const preview = !editing && promiseTemplate && typed ? dailyGoalStatement(typed) : "";
-  els.promiseText.textContent = preview;
-  els.promiseWrap.hidden = !editing && !preview;
 }
 
 // Turns raw entry text into saved entries. Gratitude may hold several "I'm grateful..." sentences.
@@ -1087,7 +990,6 @@ function setEntryButton(kind) {
 }
 
 async function toggleEntryEdit(kind) {
-  if (kind === "goal") return toggleGoalEdit();
   if (!entryState[kind].editing && isLockedDay()) return;
   if (!entryState[kind].editing) {
     const s = entryState[kind];
@@ -1114,9 +1016,8 @@ async function finishEntryEdit(kind) {
 async function addEntryFromInput(kind) {
   const input = els.entryInput[kind];
   if (isLockedDay()) { input.value = ""; return; }
-  const parts = kind === "goal" ? [dailyGoalStatement(input.value)].filter(Boolean) : cleanEntries(kind, [input.value]);
+  const parts = cleanEntries(kind, [input.value]);
   input.value = "";
-  if (kind === "goal") renderPromise();   // the box is empty again, so the statement hides
   if (!parts.length) return;
   const s = entryState[kind];
   if (s.editing) {
@@ -1366,8 +1267,6 @@ attachSpeech($('[data-speech="pray"]'), els.entryInput.pray, () => addEntryFromI
 attachSpeech($('[data-speech="imprint"]'), els.entryInput.imprint, () => addEntryFromInput("imprint"));
 attachSpeech($('[data-speech="mistake"]'), els.entryInput.mistake, () => addEntryFromInput("mistake"));
 attachSpeech($('[data-speech="question"]'), els.entryInput.question, () => addEntryFromInput("question"));
-// While a goal is typed, the statement shows it filled in.
-els.entryInput.goal.addEventListener("input", renderPromise);
 
 /* ==========================================================================
    Rating (medal names, original names underneath)
