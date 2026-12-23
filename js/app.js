@@ -1349,13 +1349,12 @@ function renderSubmitState() {
   }
 }
 
-// Clears this day's page (gratitude, letting go, rating) and the affirmation and prayer lists.
-// The pre-performance blueprint (the tasks) is not touched.
+// Clears only this day's gratitude, letting go and rating. Nothing else is touched.
 els.clearBtn.addEventListener("click", async () => {
   if (!user || isLockedDay()) return;
-  if (!window.confirm("Clear? Gratitude, letting go, the day ahead, the day goals and priorities, the why, affirmations, prayers, imprint and the rating will be removed. Mistakes, life lessons, reflection questions, your custom boxes and your blueprint tasks are kept.")) return;
-  for (const kind of Object.keys(ENTRY_KINDS)) {
-    if (ENTRY_KINDS[kind].keepOnClear) continue;
+  if (!window.confirm("Clear? Only Gratitude, Let It Go and the rating will be removed. Everything else is kept.")) return;
+  const clearedKinds = ["gratitude", "release"];
+  for (const kind of clearedKinds) {
     const s = entryState[kind];
     s.editing = false;
     s.items = [];
@@ -1363,11 +1362,12 @@ els.clearBtn.addEventListener("click", async () => {
     setEntryButton(kind);
   }
   try {
-    await Promise.all([
-      deleteDoc(dayRef(user.uid, viewKey)),
-      ...Object.keys(ENTRY_KINDS).filter(k => ENTRY_KINDS[k].shared && !ENTRY_KINDS[k].keepOnClear)
-        .map(k => setDoc(sharedRef(user.uid, k), { items: [], updatedAt: serverTimestamp() }, { merge: true }))
-    ]);
+    await setDoc(dayRef(user.uid, viewKey), {
+      gratitudeItems: [],
+      frustrationItems: [],
+      rating: null,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
     toast("Cleared.", 2200);
   } catch (err) {
     toast("Could not clear: " + err.message);
