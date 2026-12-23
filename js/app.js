@@ -62,6 +62,8 @@ const ENTRY_KINDS = {
   live: { field: "liveLessonItems", shared: true, doc: "liveLessons", keepOnClear: true, legacy: () => [] },
   // Today's goals: written for each day, like gratitude.
   goal: { field: "dailyGoalItems", legacy: () => [] },
+  // Weekly wins: shown on Sundays only, written for that day, like Today's goals.
+  win: { field: "weeklyWinItems", legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
@@ -97,6 +99,7 @@ const entryState = {   // openFor: the day whose list is open (null = closed)
   live: { items: [], editing: false, draft: [] },
   mistake: { items: [], editing: false, draft: [] },
   priorities: { items: [], editing: false, draft: [] },
+  win: { items: [], editing: false, draft: [] },
   goal: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
@@ -228,9 +231,9 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), live: $("#live-input"), mistake: $("#mistake-input"), priorities: $("#priorities-input"), goal: $("#goal-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), live: $("#live-list"), mistake: $("#mistake-list"), priorities: $("#priorities-list"), goal: $("#goal-list") },
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), live: $("#live-edit"), mistake: $("#mistake-edit"), priorities: $("#priorities-edit"), goal: $("#goal-edit") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), live: $("#live-input"), mistake: $("#mistake-input"), priorities: $("#priorities-input"), goal: $("#goal-input"), win: $("#wins-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), live: $("#live-list"), mistake: $("#mistake-list"), priorities: $("#priorities-list"), goal: $("#goal-list"), win: $("#wins-list") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), live: $("#live-edit"), mistake: $("#mistake-edit"), priorities: $("#priorities-edit"), goal: $("#goal-edit"), win: $("#wins-edit") },
   boxGrid: $("#box-grid"),
   openAddBox: $("#open-add-box"),
   newBox: $("#new-box"),
@@ -287,6 +290,15 @@ const els = {
   managerList: $("#manager-list"),
   managerEmpty: $("#manager-empty"),
   managerCount: $("#manager-count"),
+  winsCard: $("#wins-card"),
+  winsDivider: $("#wins-divider"),
+  openForgiveness: $("#open-forgiveness"),
+  forgiveness: $("#forgiveness"),
+  forgivenessList: $("#forgiveness-list"),
+  forgivenessForm: $("#forgiveness-form"),
+  forgivenessInput: $("#forgiveness-input"),
+  forgivenessEmpty: $("#forgiveness-empty"),
+  forgivenessCount: $("#forgiveness-count"),
   toast: $("#toast")
 };
 
@@ -516,6 +528,7 @@ function startListeners() {
     }, () => {});
   }
   startBoxes();
+  startForgiveness();
 }
 
 function stopListeners() {
@@ -523,6 +536,9 @@ function stopListeners() {
   if (tasksUnsub) tasksUnsub();
   if (prefsUnsub) prefsUnsub();
   if (boxesUnsub) boxesUnsub();
+  if (forgivenessUnsub) forgivenessUnsub();
+  forgivenessUnsub = null;
+  fg.items = [];
   for (const kind of Object.keys(ENTRY_KINDS)) if (ENTRY_KINDS[kind].customId) removeCustomBox(kind);
   for (const kind of Object.keys(sharedUnsub)) {
     sharedUnsub[kind]();
@@ -923,7 +939,7 @@ syncPairDividers();
 const COLLAPSIBLE_KINDS = new Set(["gratitude", "release", "mistake"]);
 // Justified line by line (the same as Gratitude and Let It Go): Gratitude and Let It Go.
 // Left-aligned: My Why, Affirmations, Pray, Imprint, Life Lessons, Mistakes, Today's priorities, Today's goals and the Reflection questions.
-const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "live", "question", "mistake", "priorities", "goal"]);
+const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "live", "question", "mistake", "priorities", "goal", "win"]);
 // Mistakes, when closed, show every entry as a one-line preview, clipped to the box's height on laptops.
 const PREVIEW_ALL_KINDS = new Set(["mistake"]);
 const JUSTIFIED_KINDS = new Set(Object.keys(ENTRY_KINDS).filter(k => !LEFT_ALIGNED_KINDS.has(k)));
@@ -1102,6 +1118,10 @@ function renderDate() {
   els.page.classList.toggle("before-start", beforeStart);
   // Gratitude, letting go, the rating and submit are locked on every day except today.
   els.page.classList.toggle("day-locked", isLockedDay());
+  // Sundays only: the weekly wins celebration shows below Reflection, with its divider.
+  const isSunday = parseKey(viewKey).getDay() === 0;
+  els.winsCard.hidden = !isSunday;
+  els.winsDivider.hidden = !isSunday;
   els.dayLockNote.hidden = !isLockedDay();
   els.dayLockNote.textContent = viewKey > today
     ? "Locked until this day arrives. Only the blueprint is open for it."
@@ -1278,6 +1298,7 @@ attachSpeech($('[data-speech="imprint"]'), els.entryInput.imprint, () => addEntr
 attachSpeech($('[data-speech="mistake"]'), els.entryInput.mistake, () => addEntryFromInput("mistake"));
 attachSpeech($('[data-speech="priorities"]'), els.entryInput.priorities, () => addEntryFromInput("priorities"));
 attachSpeech($('[data-speech="question"]'), els.entryInput.question, () => addEntryFromInput("question"));
+attachSpeech($('[data-speech="win"]'), els.entryInput.win, () => addEntryFromInput("win"));
 
 /* ==========================================================================
    Rating (medal names, original names underneath)
@@ -2615,6 +2636,241 @@ els.boxForm.addEventListener("submit", async e => {
     els.boxError.hidden = false;
   }
 });
+
+/* ==========================================================================
+   Forgiveness Workshop: a checklist of names, saved to the account and opened from the account menu.
+   Type a name, then press Enter (or speak it). Tap a name to edit it; an empty name is removed.
+   Swipe a name to the left to delete it. Press and hold, then drag, to move it.
+   Tick the circle once a name is done: it leaves the list.
+   ========================================================================== */
+
+const fg = { items: [], editing: false, dragging: false };
+let forgivenessUnsub = null;
+let forgivenessSpeech = null;
+let fgMoved = false;   // true once a name was swiped or dragged, so the click that ends that gesture does not open the editor
+
+const forgivenessRef = uid => doc(db, "users", uid, "settings", "forgiveness");
+
+function startForgiveness() {
+  forgivenessUnsub = onSnapshot(forgivenessRef(user.uid), snap => {
+    const saved = snap.data()?.items;
+    fg.items = Array.isArray(saved) ? saved : [];
+    // Do not redraw under a finger or an open editor. The list is redrawn when that ends.
+    if (!els.forgiveness.hidden && !fg.editing && !fg.dragging) renderForgiveness();
+  }, () => {});
+}
+
+// Saves the whole list (its order matters) and redraws it at once.
+function saveForgiveness(items) {
+  fg.items = items;
+  renderForgiveness();
+  if (!user) return;
+  setDoc(forgivenessRef(user.uid), { items, updatedAt: serverTimestamp() }, { merge: true })
+    .catch(err => toast("Could not save names: " + err.message, 4000));
+}
+
+function renderForgiveness() {
+  const list = els.forgivenessList;
+  list.innerHTML = "";
+  fg.items.forEach((name, i) => {
+    // The circle is the only control: ticking it means the name is done, so it leaves the list.
+    const check = el("button", {
+      type: "button", class: "fg-check", role: "checkbox", "aria-checked": "false",
+      "aria-label": `${name}: done, remove from the list`, title: "Done: remove from the list",
+      onclick: () => removeName(i)
+    });
+    const text = el("span", { class: "fg-name", tabindex: 0, title: "Tap to edit", text: name });
+    list.append(el("li", { class: "fg-item", "data-id": String(i) }, el("div", { class: "fg-card" }, check, text)));
+  });
+  els.forgivenessEmpty.hidden = fg.items.length > 0;
+  els.forgivenessCount.textContent = fg.items.length ? `${fg.items.length} to work on` : "";
+}
+
+function removeName(i) {
+  saveForgiveness(fg.items.filter((_, k) => k !== i));
+}
+
+// Adds what is in the name box (typed or spoken) as the last name in the list.
+function commitNameInput() {
+  const input = els.forgivenessInput;
+  const name = capitalizeWords(input.value);
+  if (!name) return;
+  input.value = "";
+  saveForgiveness([...fg.items, name]);
+}
+
+// Turns one name into an editor. Enter, or leaving the box, saves it. Escape cancels. An empty name is removed.
+function editName(row) {
+  if (!row || fg.editing || fg.dragging) return;
+  const i = Number(row.dataset.id);
+  const text = row.querySelector(".fg-name");
+  const input = el("input", { class: "input fg-edit", type: "text", maxlength: 120, "aria-label": "Edit name" });
+  input.value = fg.items[i];
+  fg.editing = true;
+  let settled = false;
+  const settle = save => {
+    if (settled) return;
+    settled = true;
+    fg.editing = false;
+    if (!save) { renderForgiveness(); return; }
+    const name = capitalizeWords(input.value);
+    if (!name) { removeName(i); return; }
+    const items = fg.items.slice();
+    items[i] = name;
+    saveForgiveness(items);
+  };
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); settle(true); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); settle(false); }
+  });
+  input.addEventListener("blur", () => settle(true));
+  text.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
+// Drags one name up or down the list. The others move aside, and letting go saves the new order.
+function beginFgDrag(row, sx, sy) {
+  const list = row.parentElement;
+  const rect = row.getBoundingClientRect();
+  const offsetX = sx - rect.left;
+  const offsetY = sy - rect.top;
+  const placeholder = el("li", { class: "drag-placeholder" });
+  placeholder.style.height = rect.height + "px";
+  row.after(placeholder);
+  Object.assign(row.style, { position: "fixed", top: rect.top + "px", left: rect.left + "px", width: rect.width + "px", zIndex: "200" });
+  row.classList.add("dragging");
+  fg.dragging = true;
+  document.body.style.userSelect = "none";
+  const preventScroll = ev => { if (ev.cancelable) ev.preventDefault(); };
+  document.addEventListener("touchmove", preventScroll, { passive: false });
+  return {
+    move(ev) {
+      row.style.left = (ev.clientX - offsetX) + "px";
+      row.style.top = (ev.clientY - offsetY) + "px";
+      const target = [...list.querySelectorAll(".fg-item:not(.dragging)")].find(s => {
+        const r = s.getBoundingClientRect();
+        return ev.clientY < r.top + r.height / 2;
+      });
+      if (target) { if (placeholder.nextElementSibling !== target) list.insertBefore(placeholder, target); }
+      else if (list.lastElementChild !== placeholder) list.appendChild(placeholder);
+    },
+    end() {
+      document.removeEventListener("touchmove", preventScroll);
+      placeholder.replaceWith(row);
+      row.classList.remove("dragging");
+      row.removeAttribute("style");
+      document.body.style.userSelect = "";
+      fg.dragging = false;
+      const order = [...list.querySelectorAll(".fg-item")].map(n => Number(n.dataset.id));
+      if (order.every((id, k) => id === k)) renderForgiveness();
+      else saveForgiveness(order.map(id => fg.items[id]));
+    }
+  };
+}
+
+// One pointer gesture on a name. Touch: a sideways swipe works at once, a press and hold starts a drag,
+// and an up-or-down movement scrolls the list. Mouse: a sideways swipe deletes, an up-or-down drag moves the name.
+function enableForgivenessGestures(list) {
+  const HOLD_MS = 220;
+  list.addEventListener("pointerdown", e => {
+    if (e.button > 0 || fg.editing || e.target.closest(".fg-check, .fg-edit")) return;
+    const row = e.target.closest(".fg-item");
+    if (!row || !list.contains(row)) return;
+    const card = row.querySelector(".fg-card");
+    const touch = e.pointerType === "touch";
+    const pid = e.pointerId;
+    const sx = e.clientX, sy = e.clientY;
+    const width = row.offsetWidth;
+    let mode = null;      // "swipe" or "drag" once decided
+    let dx = 0;
+    let drag = null;
+    let timer = 0;
+    fgMoved = false;
+
+    const stop = () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    const startDrag = () => { mode = "drag"; fgMoved = true; drag = beginFgDrag(row, sx, sy); };
+    const onMove = ev => {
+      if (ev.pointerId !== pid) return;
+      if (mode === "drag") { drag.move(ev); return; }
+      const mx = ev.clientX - sx, my = ev.clientY - sy;
+      if (mode !== "swipe") {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        fgMoved = true;
+        clearTimeout(timer);
+        if (Math.abs(mx) <= Math.abs(my)) {          // up or down
+          if (touch) { stop(); return; }              // touch: the list scrolls
+          startDrag();                                // mouse: drag the name
+          drag.move(ev);
+          return;
+        }
+        if (mx > 0) { stop(); return; }              // sideways to the right does nothing
+        mode = "swipe";
+        card.style.transition = "none";
+      }
+      dx = Math.min(0, mx);
+      card.style.transform = `translateX(${dx}px)`;
+      row.classList.toggle("is-swiping", dx < -4);
+    };
+    const onUp = ev => {
+      if (ev.pointerId !== pid) return;
+      stop();
+      if (mode === "drag") { drag.end(); return; }
+      if (mode !== "swipe") return;
+      card.style.transition = "";
+      if (-dx > width * 0.4) {
+        // Far enough: the name slides off and is removed.
+        card.style.transform = `translateX(-${width}px)`;
+        const i = Number(row.dataset.id);
+        setTimeout(() => removeName(i), 150);
+      } else {
+        card.style.transform = "";
+        row.classList.remove("is-swiping");
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    if (touch) timer = setTimeout(() => { if (!mode) startDrag(); }, HOLD_MS);
+  });
+}
+
+function openForgiveness() {
+  if (!user) return;
+  els.userMenuPop.hidden = true;
+  els.userMenuBtn.setAttribute("aria-expanded", "false");
+  els.forgiveness.hidden = false;
+  document.body.style.overflow = "hidden";
+  renderForgiveness();
+}
+
+function closeForgiveness() {
+  document.activeElement?.blur?.();   // a name still being edited is saved first
+  forgivenessSpeech?.stop();
+  els.forgiveness.hidden = true;
+  document.body.style.overflow = "";
+}
+
+els.openForgiveness.addEventListener("click", openForgiveness);
+els.forgiveness.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeForgiveness));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.forgiveness.hidden) closeForgiveness(); });
+els.forgivenessForm.addEventListener("submit", e => { e.preventDefault(); commitNameInput(); });
+// Tapping a name opens its editor (not after a swipe or drag). Enter on a focused name does the same.
+els.forgivenessList.addEventListener("click", e => {
+  const name = e.target.closest(".fg-name");
+  if (name && !fgMoved) editName(name.closest(".fg-item"));
+});
+els.forgivenessList.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.classList.contains("fg-name")) editName(e.target.closest(".fg-item"));
+});
+enableForgivenessGestures(els.forgivenessList);
+forgivenessSpeech = attachSpeech($('[data-speech="forgive"]'), els.forgivenessInput, commitNameInput);
 
 function closeStars() {
   els.stars.hidden = true;

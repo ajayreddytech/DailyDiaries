@@ -98,6 +98,7 @@
           <div id="user-menu-pop" class="user-pop" role="menu" hidden>
             <button type="button" class="user-pop-item" id="open-stars" role="menuitem">My Stars</button>
             <button type="button" class="user-pop-item" id="open-add-box" role="menuitem">Add a box</button>
+            <button type="button" class="user-pop-item" id="open-forgiveness" role="menuitem">Forgiveness Workshop</button>
             <button type="button" class="user-pop-item" id="signout" role="menuitem">Sign out</button>
           </div>
         </div>
@@ -557,6 +558,35 @@
         </div>
       </section>
 
+      <!-- Sundays only (hidden on other days): a dotted divider, then the weekly wins celebration, below Reflection. -->
+      <div class="divider divider-dots wins-divider" id="wins-divider" aria-hidden="true" hidden><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
+      <!-- Weekly wins celebration: shown only on Sundays. Its own list for that day, like Today's goals. -->
+      <section class="card day-lockable entry-card wins-card" id="wins-card" style="--card-c: #F0ABFC; --title-c: #F5D0FE" aria-labelledby="wins-title" hidden>
+        <div class="card-head">
+          <div>
+            <div class="card-title-row">
+              <h2 id="wins-title" class="card-title">Celebrate Your Wins</h2>
+              <div class="card-tools">
+                <button type="button" class="icon-btn entry-edit-btn" id="wins-edit" aria-label="Edit your wins" title="Edit your wins">
+                  <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="mic-btn" data-speech="win" aria-label="Start voice input for your wins" title="Speak">
+                  <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="card-sub">It is Sunday, a good moment to pause and look back on your week. Write down every win, big or small: a habit you kept, a task you finished, a hard moment you handled with patience, a kind word you spoke. Small wins build a strong life, so give each one its due. When you are done, read them back and let yourself feel proud.</p>
+          </div>
+        </div>
+        <div class="entry-input-row">
+          <input id="wins-input" class="input" type="text" spellcheck="true" lang="en" maxlength="300" placeholder="Write a win, then press Enter" aria-label="New weekly win" />
+        </div>
+        <div class="numbered-wrap">
+          <h3 class="mini-title">My wins this week</h3>
+          <ul id="wins-list" class="numbered-list star-list"></ul>
+        </div>
+      </section>
+
       </div>
 
       <!-- Divider (diamond row): before Rate the day -->
@@ -665,6 +695,35 @@
             <button class="btn btn-ghost" type="button" data-close>Cancel</button>
             <button class="btn btn-primary" type="submit" form="new-box-form">Add box</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Forgiveness Workshop: a checklist of names, saved to the account. Tap a name to edit it (empty removes it), swipe it left to delete it,
+         press and hold then drag to move it, and tick the circle when it is done (it leaves the list). -->
+    <div class="modal forgiveness-modal" id="forgiveness" hidden role="dialog" aria-modal="true" aria-labelledby="forgiveness-title">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-panel">
+        <header class="modal-head">
+          <div>
+            <h2 id="forgiveness-title" class="card-title">Forgiveness Workshop</h2>
+            <p class="card-sub">The people I need to forgive, or to ask for forgiveness. Tick each one off when it is done.</p>
+          </div>
+          <button class="icon-btn" type="button" data-close aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <form id="forgiveness-form" class="m-add" autocomplete="off">
+          <input id="forgiveness-input" class="input" type="text" spellcheck="true" lang="en" maxlength="120" placeholder="Write a name, then press Enter" aria-label="New name" />
+          <button type="button" class="mic-btn" data-speech="forgive" aria-label="Voice input for names" title="Speak">
+            <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+        </form>
+        <ul id="forgiveness-list" class="manager-list fg-list" aria-label="Names"></ul>
+        <p id="forgiveness-empty" class="empty" hidden>No names yet. Write a name above, then press Enter.</p>
+        <div class="modal-foot">
+          <span class="muted small" id="forgiveness-count"></span>
+          <button class="btn btn-primary" type="button" data-close>Done</button>
         </div>
       </div>
     </div>
