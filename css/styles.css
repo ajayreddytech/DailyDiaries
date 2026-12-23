@@ -1700,9 +1700,47 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
   /* Reflection sits in the middle of the row on laptops (phones: full width, as before). */
   .pair-b > #reflection-card { grid-column: 1 / -1; justify-self: center; width: calc(50% - clamp(13px, 2vw, 19px)); }
   /* My Beautiful Day Ahead and Today's Goals: one above the other, centred, with a divider between. */
-  .pair-d > #day-ahead-card, .pair-d > #goal-card { grid-column: 1 / -1; justify-self: center; width: calc(50% - clamp(13px, 2vw, 19px)); }
+  .pair-d > #day-ahead-card { grid-column: 1 / -1; justify-self: center; width: calc(50% - clamp(13px, 2vw, 19px)); }
   .pair-d > .divider.day-goal-divider { grid-column: 1 / -1; }
+  /* Today's priorities and Today's goals sit side by side, left and right. The divider between them is phones only. */
+  .pair-d > #priorities-card, .pair-d > #goal-card { grid-column: auto; justify-self: stretch; width: auto; }
+  .pair-d > .divider.priority-goal-divider { display: none; }
+  /* Mistakes, closed: the list fills the box's height and shows as many one-line previews as fit. */
+  #mistake-card { display: flex; flex-direction: column; }
+  #mistake-card > .numbered-wrap { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  #mistake-card > .numbered-wrap > #mistake-list.is-preview-all { flex: 1 1 0; min-height: 0; overflow: hidden; contain: size; }
+  /* Life Lessons keeps its own height. It does not stretch to match Mistakes beside it. */
+  #live-card { align-self: start; }
 }
+
+/* My beautiful day ahead: a plain, taller box with a faint pattern. Its title and question sit in the middle. */
+.day-ahead-plain {
+  --card-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%236EE7B7' stroke-opacity='0.11' stroke-width='1'%3E%3Ccircle cx='60' cy='60' r='18'/%3E%3Ccircle cx='60' cy='60' r='34'/%3E%3Ccircle cx='60' cy='60' r='50'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+  min-height: 320px;
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+  gap: 22px;
+  padding: 26px 26px 30px;
+  text-align: center;
+}
+.day-ahead-plain .card-head { width: 100%; }
+.day-ahead-plain .card-head > div { display: grid; justify-items: center; gap: 12px; }
+.day-ahead-plain .card-title { font-size: clamp(1.5rem, 3.4vw, 1.85rem); }
+.day-ahead-plain .card-sub { max-width: 46ch; margin: 0; }
+
+/* Three numbered steps, centred in the middle of the box. */
+.day-ahead-steps {
+  list-style: none; margin: 0 auto; padding: 0;
+  width: fit-content; max-width: 100%;
+  flex: 1; display: grid; align-content: center; justify-items: start; gap: 18px;
+}
+.day-ahead-steps li { display: flex; gap: 14px; align-items: center; font-size: 1.2rem; line-height: 1.3; text-align: left; }
+.day-ahead-steps .step-n {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 700; font-size: 0.95rem;
+  color: #052e2b; background: #6EE7B7; box-shadow: 0 0 12px rgba(110, 231, 183, 0.45);
+}
+.day-ahead-steps strong { color: #A7F3D0; }
 
 
 
@@ -1816,3 +1854,12 @@ button.unsorted-note:hover { background: rgba(241, 91, 181, 0.24); }
           mask-image: linear-gradient(to right, #000 80%, transparent);
   touch-action: manipulation;
 }
+
+/* Custom boxes: one of six faint patterns, picked when the box is added (saved on the box). */
+.box-card { background-size: 60px 60px; }
+.box-card[data-pattern="dots"] { --card-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Ccircle cx='12' cy='12' r='2' fill='%23ffffff' fill-opacity='0.08'/%3E%3Ccircle cx='42' cy='42' r='2' fill='%23ffffff' fill-opacity='0.08'/%3E%3C/svg%3E"); }
+.box-card[data-pattern="diamonds"] { --card-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M30 6 L38 14 L30 22 L22 14 Z M12 36 L18 42 L12 48 L6 42 Z M48 36 L54 42 L48 48 L42 42 Z' fill='%23ffffff' fill-opacity='0.07'/%3E%3C/svg%3E"); }
+.box-card[data-pattern="waves"] { --card-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M0 15 Q15 5 30 15 T60 15 M0 45 Q15 35 30 45 T60 45' fill='none' stroke='%23ffffff' stroke-opacity='0.08' stroke-width='1.2'/%3E%3C/svg%3E"); }
+.box-card[data-pattern="crosses"] { --card-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M26 30 H34 M30 26 V34 M6 6 H12 M9 3 V9 M50 48 H56 M53 45 V51' fill='none' stroke='%23ffffff' stroke-opacity='0.09' stroke-width='1.2'/%3E%3C/svg%3E"); }
+.box-card[data-pattern="triangles"] { --card-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M30 8 L38 22 L22 22 Z M10 42 L16 52 L4 52 Z M50 42 L56 52 L44 52 Z' fill='%23ffffff' fill-opacity='0.07'/%3E%3C/svg%3E"); }
+.box-card[data-pattern="rings"] { --card-pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='30' r='9' fill='none' stroke='%23ffffff' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='0' cy='60' r='5' fill='none' stroke='%23ffffff' stroke-opacity='0.08'/%3E%3Ccircle cx='60' cy='0' r='5' fill='none' stroke='%23ffffff' stroke-opacity='0.08'/%3E%3C/svg%3E"); }

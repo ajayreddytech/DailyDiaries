@@ -56,12 +56,12 @@ const ENTRY_KINDS = {
   question: { field: "questionItems", shared: true, doc: "questions", keepOnClear: true, legacy: () => DEFAULT_QUESTIONS.slice() },
   // Mistakes that cost me my life: one saved list for every day. Kept when the page is cleared, because it is a reminder.
   mistake: { field: "mistakeItems", shared: true, doc: "mistakes", keepOnClear: true, legacy: () => [] },
+  // Today's priorities: one saved list, shown every day until it is changed. Kept when the page is cleared.
+  priorities: { field: "priorityItems", shared: true, doc: "priorities", keepOnClear: true, legacy: () => [] },
   // Life Lessons: one saved list for every day. Kept when the page is cleared, like Mistakes.
   live: { field: "liveLessonItems", shared: true, doc: "liveLessons", keepOnClear: true, legacy: () => [] },
   // Today's goals: written for each day, like gratitude.
   goal: { field: "dailyGoalItems", legacy: () => [] },
-  // My beautiful day ahead: written for each day, like Daily Goal.
-  dayAhead: { field: "dayAheadItems", legacy: () => [] },
   gratitude: { field: "gratitudeItems", legacy: d => splitGratitude(d.gratitude || "") },
   release: { field: "frustrationItems", legacy: d => String(d.frustrations || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean) }
 };
@@ -96,8 +96,8 @@ const entryState = {   // openFor: the day whose list is open (null = closed)
   question: { items: [], editing: false, draft: [] },
   live: { items: [], editing: false, draft: [] },
   mistake: { items: [], editing: false, draft: [] },
-  goal: { items: [], editing: false, draft: [] },
-  dayAhead: { items: [], editing: false, draft: [] }
+  priorities: { items: [], editing: false, draft: [] },
+  goal: { items: [], editing: false, draft: [] }
 };
 const GRATITUDE_SPLIT = /(?=\bI\s*(?:['’]\s*m|\s+am)\s+grateful\b)/i;
 // Diamond badge with a floating gem, a light sweep and twinkling sparkles (animated in styles.css).
@@ -228,16 +228,15 @@ const els = {
   quoteAuthor: $("#quote-author"),
   saveStatus: $("#save-status"),
   submittedBadge: $("#submitted-badge"),
-  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), live: $("#live-input"), mistake: $("#mistake-input"), goal: $("#goal-input"), dayAhead: $("#day-ahead-input") },
-  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), live: $("#live-list"), mistake: $("#mistake-list"), goal: $("#goal-list"), dayAhead: $("#day-ahead-list") },
-  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), live: $("#live-edit"), mistake: $("#mistake-edit"), goal: $("#goal-edit"), dayAhead: $("#day-ahead-edit") },
+  entryInput: { gratitude: $("#gratitude-input"), release: $("#release-input"), affirmation: $("#affirm-input"), pray: $("#pray-input"), why: $("#why-input"), imprint: $("#imprint-input"), question: $("#question-input"), live: $("#live-input"), mistake: $("#mistake-input"), priorities: $("#priorities-input"), goal: $("#goal-input") },
+  entryList: { gratitude: $("#gratitude-list"), release: $("#release-list"), affirmation: $("#affirm-list"), pray: $("#pray-list"), why: $("#why-list"), imprint: $("#imprint-list"), question: $("#question-list"), live: $("#live-list"), mistake: $("#mistake-list"), priorities: $("#priorities-list"), goal: $("#goal-list") },
+  entryEdit: { gratitude: $("#gratitude-edit"), release: $("#release-edit"), affirmation: $("#affirm-edit"), pray: $("#pray-edit"), why: $("#why-edit"), imprint: $("#imprint-edit"), question: $("#reflection-edit"), live: $("#live-edit"), mistake: $("#mistake-edit"), priorities: $("#priorities-edit"), goal: $("#goal-edit") },
   boxGrid: $("#box-grid"),
   openAddBox: $("#open-add-box"),
   newBox: $("#new-box"),
   boxForm: $("#new-box-form"),
   boxTitle: $("#box-title"),
   boxSub: $("#box-sub"),
-  boxColors: $("#box-colors"),
   boxError: $("#box-error"),
   viewDump: $("#view-dump"),
   viewPrioritize: $("#view-prioritize"),
@@ -920,10 +919,13 @@ syncPairDividers();
 
 // Gratitude and Let It Go start closed: a faded preview of the first entry. Pressing it opens the full list.
 // The list opens when you log something in it, and closes again on another day or after a reload.
-const COLLAPSIBLE_KINDS = new Set(["gratitude", "release"]);
+// Mistakes start closed the same way.
+const COLLAPSIBLE_KINDS = new Set(["gratitude", "release", "mistake"]);
 // Justified line by line (the same as Gratitude and Let It Go): Gratitude and Let It Go.
-// Left-aligned: My Why, Affirmations, Pray, Imprint, Life Lessons and the Reflection questions.
-const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "live", "question", "mistake", "goal", "dayAhead"]);
+// Left-aligned: My Why, Affirmations, Pray, Imprint, Life Lessons, Mistakes, Today's priorities, Today's goals and the Reflection questions.
+const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "live", "question", "mistake", "priorities", "goal"]);
+// Mistakes, when closed, show every entry as a one-line preview, clipped to the box's height on laptops.
+const PREVIEW_ALL_KINDS = new Set(["mistake"]);
 const JUSTIFIED_KINDS = new Set(Object.keys(ENTRY_KINDS).filter(k => !LEFT_ALIGNED_KINDS.has(k)));
 function renderEntries(kind) {
   const s = entryState[kind];
@@ -931,16 +933,15 @@ function renderEntries(kind) {
   const items = currentEntries(kind);
   const open = s.openFor === viewKey;
   const collapsed = COLLAPSIBLE_KINDS.has(kind) && !s.editing && !open && items.length > 0;
+  // On laptops a closed Mistakes box shows every entry as a preview. On phones it shows one line, like Gratitude.
+  const previewAll = collapsed && PREVIEW_ALL_KINDS.has(kind) && !window.matchMedia("(max-width: 899px)").matches;
   list.innerHTML = "";
-  // An open list closes when you press it again. (A closed list opens from its preview line.)
-  list.onclick = COLLAPSIBLE_KINDS.has(kind) && open && !s.editing && items.length > 0
-    ? () => { s.openFor = null; renderEntries(kind); }
-    : null;
-  (collapsed ? items.slice(0, 1) : items).forEach((text, i) => {
+  list.classList.toggle("is-preview-all", previewAll);
+  (collapsed && !previewAll ? items.slice(0, 1) : items).forEach((text, i) => {
     if (!s.editing) {
     if (collapsed) {
-      // A faded one-line preview. Pressing it opens the whole list.
-      list.append(el("li", { text, class: "is-preview", onclick: e => { e.stopPropagation(); s.openFor = viewKey; renderEntries(kind); } }));
+      // A faded one-line preview. Clicking anywhere in the box opens the whole list (see the click handler below).
+      list.append(el("li", { text, class: "is-preview" }));
       return;
     }
     const li = el("li", { text });
@@ -973,6 +974,16 @@ function renderEntries(kind) {
   });
 }
 
+
+// Clicking anywhere in a closed or open list's area (not on its buttons or editor) opens or closes it.
+for (const kind of COLLAPSIBLE_KINDS) {
+  els.entryList[kind].closest(".numbered-wrap").addEventListener("click", e => {
+    const s = entryState[kind];
+    if (s.editing || !s.items.length || e.target.closest("button, input, textarea, a")) return;
+    s.openFor = s.openFor === viewKey ? null : viewKey;
+    renderEntries(kind);
+  });
+}
 
 // Sizes an entry's edit box to its full text, so nothing is hidden behind a scroll.
 function fitEntryInput(box) {
@@ -1259,13 +1270,13 @@ taskSpeech = attachSpeech($('[data-speech="task"]'), els.taskInput);
 attachSpeech($('[data-speech="gratitude"]'), els.entryInput.gratitude, () => addEntryFromInput("gratitude"));
 attachSpeech($('[data-speech="release"]'), els.entryInput.release, () => addEntryFromInput("release"));
 attachSpeech($('[data-speech="live"]'), els.entryInput.live, () => addEntryFromInput("live"));
-attachSpeech($('[data-speech="dayAhead"]'), els.entryInput.dayAhead, () => addEntryFromInput("dayAhead"));
 attachSpeech($('[data-speech="goal"]'), els.entryInput.goal, () => addEntryFromInput("goal"));
 attachSpeech($('[data-speech="why"]'), els.entryInput.why, () => addEntryFromInput("why"));
 attachSpeech($('[data-speech="affirmation"]'), els.entryInput.affirmation, () => addEntryFromInput("affirmation"));
 attachSpeech($('[data-speech="pray"]'), els.entryInput.pray, () => addEntryFromInput("pray"));
 attachSpeech($('[data-speech="imprint"]'), els.entryInput.imprint, () => addEntryFromInput("imprint"));
 attachSpeech($('[data-speech="mistake"]'), els.entryInput.mistake, () => addEntryFromInput("mistake"));
+attachSpeech($('[data-speech="priorities"]'), els.entryInput.priorities, () => addEntryFromInput("priorities"));
 attachSpeech($('[data-speech="question"]'), els.entryInput.question, () => addEntryFromInput("question"));
 
 /* ==========================================================================
@@ -2452,10 +2463,33 @@ els.calNext.addEventListener("click", () => {
    colour and saved list. It works like Imprint: edit, drag to reorder, delete.
    ========================================================================== */
 
-const BOX_COLORS = ["#F87171", "#FDE047", "#A3E635", "#38BDF8", "#E879F9", "#818CF8", "#2DD4BF", "#94A3B8"];
+// Colours and background patterns for new boxes. They are picked for each box when it is added (the least used so far),
+// and saved with the box, so a box keeps its look.
+const BOX_PALETTE = ["#F5C26B", "#2DD4BF", "#86EFAC", "#93C5FD", "#A5B4FC", "#C4B5FD", "#F9A8D4", "#FB923C", "#F87171",
+  "#FDE047", "#6EE7B7", "#67E8F9", "#E879F9", "#BEF264", "#FCA5A5", "#7DD3FC", "#D8B4FE", "#5EEAD4"];
+const BOX_PATTERNS = ["dots", "diamonds", "waves", "crosses", "triangles", "rings"];
 const boxKind = id => "box:" + id;
 let boxesUnsub = null;
-let newBoxColor = BOX_COLORS[0];
+
+const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
+// The option used least in usedList (ties broken at random), so repeats are as few as possible.
+function leastUsed(options, usedList) {
+  const count = o => usedList.filter(u => u === o).length;
+  const min = Math.min(...options.map(count));
+  return pickRandom(options.filter(o => count(o) === min));
+}
+// Colours already on screen, lower case, so a new box avoids the ones in use.
+const usedCardColors = () => [...document.querySelectorAll(".card")]
+  .map(c => c.style.getPropertyValue("--card-c").trim().toLowerCase()).filter(Boolean);
+// A stable pick for a box saved before colours and patterns were chosen for each one.
+const hashId = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+// The colour and pattern for a new box: the least used of each.
+function pickNewBoxStyle() {
+  return {
+    color: leastUsed(BOX_PALETTE.map(c => c.toLowerCase()), usedCardColors()),
+    pattern: leastUsed(BOX_PATTERNS, [...document.querySelectorAll(".box-card")].map(c => c.dataset.pattern))
+  };
+}
 
 // Keeps the boxes on screen in step with the account: new ones appear, removed ones go, and each list shows its saved entries.
 function startBoxes() {
@@ -2484,7 +2518,7 @@ function addCustomBox(id, data) {
   els.entryList[kind] = card.querySelector(".numbered-list");
   els.entryEdit[kind] = card.querySelector(".entry-edit-btn:not(.box-remove)");
   wireEntryKind(kind);
-  attachSpeech(card.querySelector(".mic-btn"), input, () => addEntryFromInput(kind));
+  attachSpeech(card.querySelector(".mic-btn"), els.entryInput[kind], () => addEntryFromInput(kind));
   updateCustomBox(kind, data);
 }
 
@@ -2509,7 +2543,8 @@ function removeCustomBox(kind) {
 // The same card as Imprint: header with edit and remove, the entry box, and the list.
 function buildCustomCard(id, data) {
   const title = data.title || "Untitled box";
-  const color = data.color || BOX_COLORS[0];
+  const color = data.color || BOX_PALETTE[hashId(id) % BOX_PALETTE.length];
+  const pattern = data.pattern || BOX_PATTERNS[hashId(id) % BOX_PATTERNS.length];
   const titleId = "box-title-" + id;
   const titleEl = el("h2", { id: titleId, class: "card-title", text: title });
   const editBtn = el("button", { type: "button", class: "icon-btn entry-edit-btn", "aria-label": "Edit " + title, title: "Edit" });
@@ -2524,7 +2559,7 @@ function buildCustomCard(id, data) {
   const input = el("input", { class: "input", type: "text", maxlength: 500, placeholder: "Write an entry, then press Enter", "aria-label": "New entry in " + title });
   const list = el("ul", { class: "numbered-list star-list" });
   return el("section", {
-    class: "card day-lockable entry-card box-card", "aria-labelledby": titleId,
+    class: "card day-lockable entry-card box-card", "aria-labelledby": titleId, "data-pattern": pattern,
     style: { "--card-c": color, "--title-c": `color-mix(in srgb, ${color} 45%, white)` }
   },
     el("div", { class: "card-head" },
@@ -2547,24 +2582,11 @@ async function removeBox(id, title) {
   }
 }
 
-function renderBoxColors() {
-  els.boxColors.innerHTML = "";
-  for (const c of BOX_COLORS) {
-    els.boxColors.append(el("button", {
-      type: "button", class: "m-color", role: "radio", title: c, "aria-label": "Colour " + c,
-      "aria-checked": String(c === newBoxColor), style: { "--c": c },
-      onclick: () => { newBoxColor = c; renderBoxColors(); }
-    }));
-  }
-}
-
 function openNewBox() {
   if (!user) return;
   els.userMenuPop.hidden = true;
   els.boxForm.reset();
   els.boxError.hidden = true;
-  newBoxColor = BOX_COLORS[0];
-  renderBoxColors();
   els.newBox.hidden = false;
   els.boxTitle.focus();
 }
@@ -2581,9 +2603,10 @@ els.boxForm.addEventListener("submit", async e => {
   const title = els.boxTitle.value.replace(/\s+/g, " ").trim();
   if (!title) { els.boxError.textContent = "Give the box a name."; els.boxError.hidden = false; return; }
   const sub = els.boxSub.value.replace(/\s+/g, " ").trim();
+  const style = pickNewBoxStyle();
   try {
     await setDoc(doc(collection(db, "users", user.uid, "boxes")), {
-      title, sub, color: newBoxColor, items: [], createdAt: Date.now(), updatedAt: serverTimestamp()
+      title, sub, color: style.color, pattern: style.pattern, items: [], createdAt: Date.now(), updatedAt: serverTimestamp()
     });
     closeNewBox();
     toast(`"${title}" added.`, 2400);
@@ -2646,6 +2669,33 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.stars
   window.addEventListener("scroll", () => {
     if (!ticking) { ticking = true; requestAnimationFrame(update); }
   }, { passive: true });
+})();
+
+/* Scroll position: kept in this page's history entry (not in storage), so a refresh returns to the same place.
+   The boxes load from the cloud after the page opens, so the position is re-applied for a few seconds,
+   until the page is tall enough. Any touch, wheel, key or click by the user stops it at once. */
+(() => {
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  let saveTimer = 0;
+  window.addEventListener("scroll", () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try { history.replaceState({ ...(history.state || {}), scrollY: Math.round(window.scrollY) }, ""); } catch {}
+    }, 150);
+  }, { passive: true });
+
+  const saved = Number(history.state?.scrollY) || 0;
+  let restoring = saved > 0;
+  const stop = () => { restoring = false; };
+  ["wheel", "touchstart", "keydown", "pointerdown"].forEach(t => window.addEventListener(t, stop, { passive: true, once: true }));
+  const started = Date.now();
+  const tryRestore = () => {
+    if (!restoring) return;
+    window.scrollTo(0, saved);
+    if (Math.abs(window.scrollY - saved) < 2 || Date.now() - started > 8000) { restoring = false; return; }
+    setTimeout(tryRestore, 120);
+  };
+  if (restoring) setTimeout(tryRestore, 0);
 })();
 
 /* Bioluminescent abyss: small rising spores drifting behind the page. */

@@ -377,40 +377,57 @@
 
       <!-- A dotted divider after Life Lessons: full width, on laptops and phones. -->
       <div class="divider divider-dots life-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
-      <!-- My beautiful day ahead: a daily entry card, like Daily Goal. What the day looks like, and how to make it happen. -->
-      <section class="card day-lockable entry-card" id="day-ahead-card" style="--card-c: #6EE7B7; --title-c: #A7F3D0" aria-labelledby="day-ahead-title">
+      <!-- My beautiful day ahead: a plain box with no inputs or buttons. It is for the user's own thinking. -->
+      <section class="card day-ahead-plain" id="day-ahead-card" style="--card-c: #6EE7B7; --title-c: #A7F3D0" aria-labelledby="day-ahead-title">
+        <div class="card-head">
+          <div>
+            <h2 id="day-ahead-title" class="card-title">My beautiful day ahead</h2>
+            <p class="card-sub">What does my beautiful day ahead look like? How do I make it happen? Take a quiet minute and think it through.</p>
+          </div>
+        </div>
+        <ol class="day-ahead-steps" aria-label="Three steps for the day ahead">
+          <li><span class="step-n">1</span><strong>See it.</strong></li>
+          <li><span class="step-n">2</span><strong>Choose it.</strong></li>
+          <li><span class="step-n">3</span><strong>Make it happen.</strong></li>
+        </ol>
+      </section>
+      <!-- A dotted divider between My Beautiful Day Ahead and Today's Goals. -->
+      <div class="divider divider-dots day-goal-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
+      <!-- Top priorities: a saved list you write once. Shared, so it shows every day and is kept when the page is cleared. -->
+      <section class="card day-lockable entry-card" id="priorities-card" style="--card-c: #A5B4FC; --title-c: #C7D2FE" aria-labelledby="priorities-title">
         <div class="card-head">
           <div>
             <div class="card-title-row">
-              <h2 id="day-ahead-title" class="card-title">My beautiful day ahead</h2>
+              <h2 id="priorities-title" class="card-title">Top priorities</h2>
               <div class="card-tools">
-                <button type="button" class="icon-btn entry-edit-btn" id="day-ahead-edit" aria-label="Edit my beautiful day ahead" title="Edit">
+                <button type="button" class="icon-btn entry-edit-btn" id="priorities-edit" aria-label="Edit top priorities" title="Edit top priorities">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
                 </button>
-                <button class="mic-btn" data-speech="dayAhead" aria-label="Start voice input for my beautiful day ahead" title="Speak">
+                <button class="mic-btn" data-speech="priorities" aria-label="Start voice input for top priorities" title="Speak">
                   <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                 </button>
               </div>
             </div>
-            <p class="card-sub">What does my beautiful day ahead look like? How do I make it happen?</p>
+            <p class="card-sub">My priorities, in order. They stay the same and show every day until I change them.</p>
           </div>
         </div>
         <div class="entry-input-row">
-          <input id="day-ahead-input" class="input" type="text" spellcheck="true" lang="en" maxlength="500" placeholder="Write a part of your day, then press Enter" aria-label="New part of the day ahead" />
+          <input id="priorities-input" class="input" type="text" spellcheck="true" lang="en" maxlength="300" placeholder="Write a priority, then press Enter" aria-label="New priority" />
         </div>
         <div class="numbered-wrap">
-          <h3 class="mini-title">My plan for the day</h3>
-          <ul id="day-ahead-list" class="numbered-list star-list"></ul>
+          <h3 class="mini-title">My top priorities</h3>
+          <ul id="priorities-list" class="numbered-list star-list"></ul>
         </div>
       </section>
-      <!-- A dotted divider between My Beautiful Day Ahead and Today's Goals. -->
-      <div class="divider divider-dots day-goal-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
-      <!-- Today's goals: written for one day, like any other box. -->
+
+      <!-- A dotted divider between Today's priorities and Today's goals. -->
+      <div class="divider divider-dots priority-goal-divider" aria-hidden="true"><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span><span class="cl"><i></i><i></i><i class="orb"></i><i></i><i></i></span></div>
+      <!-- Today's goals: written for one day only. They are kept on that day's page and are not shown on other days. -->
       <section class="card day-lockable entry-card" id="goal-card" style="--card-c: #FDE047; --title-c: #FEF08A" aria-labelledby="goal-title">
         <div class="card-head">
           <div>
             <div class="card-title-row">
-              <h2 id="goal-title" class="card-title">Today&#39;s goals &amp; priorities</h2>
+              <h2 id="goal-title" class="card-title">Today&#39;s goals</h2>
               <div class="card-tools">
                 <button type="button" class="icon-btn entry-edit-btn" id="goal-edit" aria-label="Edit daily goals" title="Edit daily goals">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
@@ -640,10 +657,6 @@
             <span class="mini-title">Line under the name (optional)</span>
             <input id="box-sub" class="input" type="text" maxlength="160" placeholder="For example: What I want to finish this year" aria-label="Line under the name" />
           </label>
-          <div class="box-field">
-            <span class="mini-title">Colour</span>
-            <div class="m-colors" id="box-colors" role="radiogroup" aria-label="Box colour"></div>
-          </div>
           <p id="box-error" class="error-text" hidden></p>
         </form>
         <div class="modal-foot">
