@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Goal timeline: sample</title>
+<style>
+  /* Sample only. Shows how a goal timeline could look in the Goal timeline pop-up.
+     Colours come from the app's Bioluminescent Abyss theme. Nothing here is used by the app yet. */
+  :root {
+    --bg: #040D12; --surface: #0A1D26; --surface-2: #0F2A36;
+    --text: #ECFFFC; --text-dim: #88AAB2; --text-faint: #5C7A83;
+    --accent: #00F5D4; --aqua: #00BBF9; --magenta: #F15BB5; --gold: #FDE047; --done: #4ADE80;
+    --border: rgba(0, 245, 212, 0.2); --border-soft: rgba(0, 245, 212, 0.1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: var(--bg);
+    background-image: radial-gradient(ellipse at top, rgba(0, 245, 212, 0.06), transparent 60%);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: grid; place-items: start center; padding: 32px 16px;
+  }
+  .pop {
+    width: min(560px, 100%);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.7);
+    padding: 20px;
+  }
+  .pop-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
+  .kicker { margin: 0 0 4px; color: var(--accent); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+  .goal { margin: 6px 0 0; color: var(--text-dim); font-size: 0.9rem; line-height: 1.4; }
+  .close {
+    width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-dim); display: grid; place-items: center; flex-shrink: 0;
+  }
+  .close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
+
+  /* Progress: how many steps are done, with a thin bar. */
+  .progress { display: flex; align-items: center; gap: 12px; margin: 16px 0 6px; }
+  .bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, var(--aqua), var(--accent)); }
+  .count { font-size: 0.8rem; color: var(--text-dim); white-space: nowrap; }
+
+  /* The timeline: a line down the left, one node per step. */
+  .timeline { list-style: none; margin: 14px 0 0; padding: 0; position: relative; }
+  .timeline::before {
+    content: ""; position: absolute; left: 17px; top: 14px; bottom: 14px; width: 2px;
+    background: linear-gradient(180deg, var(--accent), var(--aqua) 60%, rgba(0, 187, 249, 0.1));
+  }
+  .step { position: relative; display: grid; grid-template-columns: 36px 1fr; gap: 12px; padding-bottom: 16px; }
+  .step:last-child { padding-bottom: 0; }
+
+  .node {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--surface); border: 2px solid var(--accent); color: var(--accent);
+    box-shadow: 0 0 12px rgba(0, 245, 212, 0.35); position: relative; z-index: 1;
+  }
+  .node svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .step.is-done .node { background: var(--done); border-color: var(--done); color: #021014; box-shadow: 0 0 12px rgba(74, 222, 128, 0.45); }
+
+  .card {
+    background: var(--bg); border: 1px solid var(--border-soft); border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .date {
+    display: inline-block; margin-bottom: 6px; padding: 3px 10px; border-radius: 999px;
+    font-size: 0.78rem; font-weight: 600; color: var(--accent); background: rgba(0, 245, 212, 0.1);
+    border: 1px solid var(--border);
+  }
+  .step.is-done .date { color: var(--done); background: rgba(74, 222, 128, 0.1); border-color: rgba(74, 222, 128, 0.35); }
+  .text { margin: 0; font-size: 0.97rem; line-height: 1.45; }
+  .step.is-done .text { color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(74, 222, 128, 0.6); }
+  .note { margin: 6px 0 0; font-size: 0.82rem; color: var(--text-faint); }
+  .step.is-now .card { border-color: var(--accent); box-shadow: 0 0 18px rgba(0, 245, 212, 0.18); }
+  .tag { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); margin-left: 6px; }
+
+  .foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
+  .btn {
+    min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.92rem;
+  }
+  .btn.primary { background: linear-gradient(135deg, var(--aqua), var(--accent)); color: #021014; border-color: transparent; }
+
+  @media (max-width: 480px) {
+    body { padding: 12px 10px; }
+    .pop { padding: 16px; border-radius: 18px; }
+    .timeline::before { left: 15px; }
+    .step { grid-template-columns: 32px 1fr; gap: 10px; }
+    .node { width: 32px; height: 32px; }
+    .foot .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+  <main class="pop" aria-label="Goal timeline sample">
+    <header class="pop-head">
+      <div>
+        <p class="kicker">Goal timeline</p>
+        <h1>Learn French</h1>
+        <p class="goal">French - SMART GOAL.</p>
+      </div>
+      <button class="close" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="progress" aria-label="2 of 5 steps done">
+      <div class="bar"><span></span></div>
+      <span class="count">2 of 5 done</span>
+    </div>
+
+    <ol class="timeline">
+      <li class="step is-done">
+        <span class="node" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>
+        <div class="card">
+          <span class="date">02 Jan 2027</span>
+          <p class="text">Start: take the first small action</p>
+          <p class="note">Ten minutes of French every morning.</p>
+        </div>
+      </li>
+      <li class="step is-done">
+        <span class="node" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>
+        <div class="card">
+          <span class="date">08 Feb 2027</span>
+          <p class="text">Quarter way: check progress and adjust</p>
+          <p class="note">Finished the basics course. Speaking is still hard.</p>
+        </div>
+      </li>
+      <li class="step is-now">
+        <span class="node" aria-label="Now"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span>
+        <div class="card">
+          <span class="date">15 Mar 2027 <span class="tag">Next</span></span>
+          <p class="text">Halfway: review what is working</p>
+          <p class="note">Book three conversation sessions.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="node" aria-label="Upcoming"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg></span>
+        <div class="card">
+          <span class="date">20 Jun 2027</span>
+          <p class="text">Three quarters: push to finish</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="node" aria-label="Upcoming"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z"/></svg></span>
+        <div class="card">
+          <span class="date">31 Aug 2027</span>
+          <p class="text">Finish: the goal is done</p>
+        </div>
+      </li>
+    </ol>
+
+    <footer class="foot">
+      <button class="btn" type="button">+ Add a step</button>
+      <button class="btn primary" type="button">Edit timeline</button>
+    </footer>
+  </main>
+</body>
+</html>

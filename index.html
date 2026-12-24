@@ -96,10 +96,12 @@
             <span id="user-initial" class="avatar avatar-initial" aria-hidden="true" hidden></span>
           </button>
           <div id="user-menu-pop" class="user-pop" role="menu" hidden>
-            <button type="button" class="user-pop-item" id="open-priorities" role="menuitem">Top priorities</button>
             <button type="button" class="user-pop-item" id="open-stars" role="menuitem">My Stars</button>
-            <button type="button" class="user-pop-item" id="open-add-box" role="menuitem">Add a box</button>
+            <button type="button" class="user-pop-item" id="open-priorities" role="menuitem">Top priorities</button>
+            <button type="button" class="user-pop-item" id="open-reflection" role="menuitem">Reflection</button>
+            <button type="button" class="user-pop-item" id="open-mistakes" role="menuitem">Mistakes</button>
             <button type="button" class="user-pop-item" id="open-forgiveness" role="menuitem">Forgiveness Workshop</button>
+            <button type="button" class="user-pop-item" id="open-add-box" role="menuitem">Add a box</button>
             <button type="button" class="user-pop-item" id="signout" role="menuitem">Sign out</button>
           </div>
         </div>
@@ -327,6 +329,9 @@
             <div class="card-title-row">
               <h2 id="mistake-title" class="card-title">Mistakes that cost me my life</h2>
               <div class="card-tools">
+                <div class="mk-actions">
+                  <button type="button" class="icon-btn mk-btn" id="mistake-rectify" aria-pressed="false" title="Rectify: strike off every mistake and show its opposite. Press again to undo.">Rectify</button>
+                </div>
                 <button type="button" class="icon-btn entry-edit-btn" id="mistake-edit" aria-label="Edit mistakes" title="Edit mistakes">
                   <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
                 </button>
@@ -697,6 +702,64 @@
             <button class="btn btn-primary" type="submit" form="new-box-form">Add box</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Goal timeline: opened by tapping "smart goal" in Top priorities. A dated plan with progress. Saved to the account. -->
+    <div class="modal goal-modal" id="goal-timeline" hidden role="dialog" aria-modal="true" aria-labelledby="goal-timeline-goal">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-panel tl-panel">
+        <header class="tl-head">
+          <div class="tl-head-text">
+            <p class="tl-kicker">Goal timeline</p>
+            <h2 id="goal-timeline-goal" class="tl-goal"></h2>
+          </div>
+          <button class="icon-btn" type="button" data-close aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+
+        <div class="tl-progress">
+          <div class="tl-bar"><span id="goal-progress-bar"></span></div>
+          <p class="tl-progress-text" id="goal-progress-text"></p>
+        </div>
+
+        <!-- Shown only when the goal has no steps yet. -->
+        <section id="goal-empty" class="tl-empty" hidden>
+          <p class="tl-empty-text">No steps yet. Add them one at a time, starting with the first one.</p>
+          <button type="button" class="btn btn-primary" id="goal-empty-add">+ Add the first step</button>
+        </section>
+
+        <ol id="goal-steps" class="tl-list" aria-label="Timeline steps"></ol>
+
+        <div class="tl-confirm tl-edit-only" id="goal-confirm" hidden>
+          <p class="tl-confirm-text">Delete this timeline and start again? All its steps will be removed.</p>
+          <div class="tl-confirm-actions">
+            <button type="button" class="btn btn-sm tl-danger" id="goal-reset-yes">Delete timeline</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="goal-reset-no">Keep it</button>
+          </div>
+        </div>
+
+        <footer class="tl-foot">
+          <button type="button" class="btn btn-primary btn-sm tl-edit-only" id="goal-add-step">+ Add a step</button>
+          <button type="button" class="tl-reset tl-edit-only" id="goal-reset">Start over</button>
+          <span class="tl-icons">
+          <button type="button" class="icon-btn tl-copy" id="goal-ai-copy" aria-label="Copy the AI prompt" title="Copy the AI prompt">
+            <svg viewBox="0 0 24 24" class="tl-icon-copy" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+            <svg viewBox="0 0 24 24" class="tl-icon-done" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+          </button>
+          <button type="button" class="icon-btn tl-copy tl-edit-toggle" id="goal-edit-toggle" aria-label="Edit timeline" title="Edit timeline"></button>
+          </span>
+        </footer>
+
+        <details class="tl-paste tl-edit-only">
+          <summary>Paste from AI</summary>
+          <textarea id="goal-paste" class="input" rows="4" aria-label="Steps to paste" placeholder="2027-01-15 - Finish module 1"></textarea>
+          <div class="tl-paste-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="goal-paste-add">Add these steps</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="goal-paste-replace" title="Replaces only the steps not yet done. Steps already done are kept.">Replace unfinished steps</button>
+          </div>
+        </details>
       </div>
     </div>
 

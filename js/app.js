@@ -97,7 +97,7 @@ const entryState = {   // openFor: the day whose list is open (null = closed)
   imprint: { items: [], editing: false, draft: [] },
   question: { items: [], editing: false, draft: [] },
   live: { items: [], editing: false, draft: [] },
-  mistake: { items: [], editing: false, draft: [] },
+  mistake: { items: [], editing: false, draft: [], rectified: false },
   priorities: { items: [], editing: false, draft: [] },
   win: { items: [], editing: false, draft: [] },
   goal: { items: [], editing: false, draft: [] }
@@ -278,6 +278,7 @@ const els = {
   managerQuickSort: $("#manager-quick-sort"),
   dayLockNote: $("#day-lock-note"),
   openPriorities: $("#open-priorities"),
+  openReflection: $("#open-reflection"),
   openStars: $("#open-stars"),
   stars: $("#stars"),
   starsDone: $("#stars-done"),
@@ -473,13 +474,29 @@ if (!configured) {
     }
   });
 
-  // Profile picture opens a small menu with Sign out.
+  // Profile picture opens a small menu with Sign out. With a mouse, hovering over it opens the menu too.
+  let menuByHover = false;   // true while the menu is open because the mouse is over it
   const setUserMenu = open => {
     els.userMenuPop.hidden = !open;
     els.userMenuBtn.setAttribute("aria-expanded", String(open));
+    if (!open) menuByHover = false;
   };
+  let menuHoverTimer = null;
+  const menuWrap = els.userMenuBtn.closest(".user-menu");
+  menuWrap.addEventListener("pointerenter", e => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(menuHoverTimer);
+    if (els.userMenuPop.hidden) { setUserMenu(true); menuByHover = true; }
+  });
+  menuWrap.addEventListener("pointerleave", e => {
+    if (e.pointerType !== "mouse") return;
+    // A short wait lets the pointer cross the gap between the icon and the menu.
+    menuHoverTimer = setTimeout(() => { if (menuByHover) setUserMenu(false); }, 250);
+  });
   els.userMenuBtn.addEventListener("click", e => {
     e.stopPropagation();
+    // Clicking a menu that the hover opened keeps it open.
+    if (!els.userMenuPop.hidden && menuByHover) { menuByHover = false; return; }
     setUserMenu(els.userMenuPop.hidden);
   });
   document.addEventListener("click", e => {
@@ -524,12 +541,17 @@ function startListeners() {
       if (s.editing) return;   // keep an open editor's draft
       const saved = snap.data()?.items;
       s.items = Array.isArray(saved) ? saved : ENTRY_KINDS[kind].legacy();
+      if (kind === "mistake") {
+        s.items = s.items.map(mistakeOf);
+        s.rectified = !!snap.data()?.rectified;
+      }
       renderEntries(kind);
       setEntryButton(kind);
     }, () => {});
   }
   startBoxes();
   startForgiveness();
+  startGoalTimelines();
 }
 
 function stopListeners() {
@@ -539,6 +561,9 @@ function stopListeners() {
   if (boxesUnsub) boxesUnsub();
   if (forgivenessUnsub) forgivenessUnsub();
   forgivenessUnsub = null;
+  if (goalTimelinesUnsub) goalTimelinesUnsub();
+  goalTimelinesUnsub = null;
+  goalTimelines = [];
   fg.items = [];
   for (const kind of Object.keys(ENTRY_KINDS)) if (ENTRY_KINDS[kind].customId) removeCustomBox(kind);
   for (const kind of Object.keys(sharedUnsub)) {
@@ -646,9 +671,21 @@ function tidyQuestion(raw) {
   return s;
 }
 
+// Mistakes are saved as {text, opp}: the mistake and its opposite. Older mistakes were plain text.
+const mistakeOf = x => (typeof x === "string" ? { text: x, opp: "" } : { text: String(x?.text ?? ""), opp: String(x?.opp ?? "") });
+// The opposite is a short phrase: spaces tidied, first letter capital, no full stop added.
+const tidyOpposite = raw => { const s = String(raw ?? "").replace(/\s+/g, " ").trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+const cleanMistakes = list => list.map(m => { const text = tidyText(m.text); return text ? { text, opp: tidyOpposite(m.opp) } : null; }).filter(Boolean);
+
+// Today's priorities: a dash on its own (typed, then Enter) adds a divider line to the list. It can be reordered like any priority.
+const PRIORITY_LINE = "---";
+const isDashOnly = raw => /^[-–—]+$/.test(String(raw ?? "").trim());
+const isLineItem = (kind, text) => kind === "priorities" && isDashOnly(text);
+
 // Turns raw entry text into saved entries. Gratitude may hold several "I'm grateful..." sentences.
 function cleanEntries(kind, texts) {
   if (kind === "question") return texts.map(tidyQuestion).filter(Boolean);
+  if (kind === "priorities") return texts.map(t => (isDashOnly(t) ? PRIORITY_LINE : tidyText(t))).filter(Boolean);
   return texts.flatMap(t => {
     const tidy = tidyText(t);
     if (!tidy) return [];
@@ -951,7 +988,9 @@ function highlightSmartCode(text) {
   let last = 0;
   for (const m of String(text).matchAll(/smart\s+(goal|code)/gi)) {
     if (m.index > last) frag.append(text.slice(last, m.index));
-    frag.append(el("mark", { class: "smart-code-hl", text: m[0] }));
+    // "smart goal" opens its timeline when tapped. "smart code" is only highlighted.
+    const isGoal = m[1].toLowerCase() === "goal";
+    frag.append(el("mark", { class: "smart-code-hl" + (isGoal ? " smart-goal-link" : ""), text: m[0] }));
     last = m.index + m[0].length;
   }
   if (last < text.length) frag.append(text.slice(last));
@@ -959,36 +998,46 @@ function highlightSmartCode(text) {
 }
 
 function renderEntries(kind) {
+  if (kind === "mistake") return renderMistakes();
   const s = entryState[kind];
   const list = els.entryList[kind];
   const items = currentEntries(kind);
   const open = s.openFor === viewKey;
   const collapsed = COLLAPSIBLE_KINDS.has(kind) && !s.editing && !open && items.length > 0;
-  // On laptops a closed Mistakes box shows every entry as a preview. On phones it shows one line, like Gratitude.
-  const previewAll = collapsed && PREVIEW_ALL_KINDS.has(kind) && !window.matchMedia("(max-width: 899px)").matches;
   list.innerHTML = "";
-  list.classList.toggle("is-preview-all", previewAll);
-  (collapsed && !previewAll ? items.slice(0, 1) : items).forEach((text, i) => {
+  list.classList.remove("is-preview-all");
+  (collapsed ? items.slice(0, 1) : items).forEach((text, i) => {
     if (!s.editing) {
     if (collapsed) {
       // A faded one-line preview. Clicking anywhere in the box opens the whole list (see the click handler below).
       list.append(el("li", { text, class: "is-preview" }));
       return;
     }
-    // Today's priorities: "smart code" is highlighted. Other boxes keep plain text.
-    const li = kind === "priorities" ? el("li", {}, highlightSmartCode(text)) : el("li", { text });
+    // Today's priorities: "smart code" is highlighted, and a divider line is shown as a line. Other boxes keep plain text.
+    const li = kind === "priorities"
+      ? (isLineItem(kind, text) ? el("li", { class: "entry-line", "aria-label": "Divider line" }, el("span", { class: "line-bar" })) : el("li", {}, highlightSmartCode(text)))
+      : el("li", { text });
+    // Tapping "smart goal" opens this priority's goal timeline.
+    if (kind === "priorities") li.querySelectorAll(".smart-goal-link").forEach(link => {
+      link.tabIndex = 0;
+      link.setAttribute("role", "button");
+      link.title = "Open the timeline for this goal";
+      link.addEventListener("click", () => openGoalTimeline(text));
+      link.addEventListener("keydown", e => { if (e.key === "Enter") openGoalTimeline(text); });
+    });
     // Entries are laid out line by line (justified).
     if (JUSTIFIED_KINDS.has(kind)) { li.dataset.src = text; list.append(li); queueLayout(list); return; }
     list.append(li);
     return;
   }
     // A wrapping box that grows to show the whole entry at a glance (Enter adds no new line).
-    const input = el("textarea", {
+    const isLine = isLineItem(kind, text);
+    const input = isLine ? el("span", { class: "line-bar" }) : el("textarea", {
       class: "input entry-input", rows: 1, maxlength: 500, "aria-label": "Entry " + (i + 1),
       oninput: e => { s.draft[i] = e.target.value; fitEntryInput(e.target); },
       onkeydown: e => { if (e.key === "Enter") e.preventDefault(); }
     });
-    input.value = text;
+    if (!isLine) input.value = text;
     const del = el("button", {
       type: "button", class: "m-del", "aria-label": "Delete entry", title: "Delete",
       onclick: () => { s.draft.splice(i, 1); renderEntries(kind); }
@@ -999,13 +1048,93 @@ function renderEntries(kind) {
       type: "button", class: "m-handle", "aria-label": "Drag to reorder", title: "Drag to reorder"
     });
     handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
-    const row = el("li", { "data-i": i }, el("div", { class: "entry-row" }, input, ENTRY_KINDS[kind].shared ? handle : null, del));
+    const row = el("li", { "data-i": i }, el("div", { class: isLine ? "entry-row entry-row-line" : "entry-row" }, input, ENTRY_KINDS[kind].shared ? handle : null, del));
     if (ENTRY_KINDS[kind].shared) handle.addEventListener("pointerdown", e => startEntryDrag(e, row, kind));
     list.append(row);
-    fitEntryInput(input);
+    if (!isLine) fitEntryInput(input);
   });
 }
 
+
+/* Mistakes: each row shows the mistake with its opposite on the same line. Rectify strikes every mistake off
+   (faded) and leaves the opposites bright; Revert brings them back. Edit writes the opposite beside each mistake. */
+function renderMistakes() {
+  const s = entryState.mistake;
+  const list = els.entryList.mistake;
+  const items = currentEntries("mistake");
+  const open = s.openFor === viewKey;
+  // A rectified list stays open, so the opposites show.
+  const collapsed = !s.editing && !open && !s.rectified && items.length > 0;
+  // On laptops a closed Mistakes box shows every entry as a preview. On phones it shows one line, like Gratitude.
+  const previewAll = collapsed && !window.matchMedia("(max-width: 899px)").matches;
+  // The strike and reveal animate only on the press that made them (see toggleMistakesRectified).
+  const animate = !!s.animateNext;
+  s.animateNext = false;
+  list.innerHTML = "";
+  list.classList.toggle("is-preview-all", previewAll);
+  list.classList.toggle("is-rectified", s.rectified && !s.editing);
+  list.classList.toggle("is-animate", animate && s.rectified && !s.editing);
+  (collapsed && !previewAll ? items.slice(0, 1) : items).forEach((m, i) => {
+    if (!s.editing) {
+      if (collapsed) {
+        list.append(el("li", { text: m.text, class: "is-preview" }));
+        return;
+      }
+      const li = el("li", { class: "mk-row" }, el("span", { class: "mk-text", text: m.text }));
+      if (m.opp) li.append(el("span", { class: "mk-opp", text: m.opp }));
+      list.append(li);
+      return;
+    }
+    // Editing: the mistake, its opposite on the same line, then the drag handle and delete button.
+    const text = el("textarea", {
+      class: "input entry-input mk-edit-text", rows: 1, maxlength: 500, "aria-label": "Mistake " + (i + 1),
+      oninput: e => { s.draft[i].text = e.target.value; fitEntryInput(e.target); },
+      onkeydown: e => { if (e.key === "Enter") e.preventDefault(); }
+    });
+    text.value = m.text;
+    const opp = el("input", {
+      class: "input mk-edit-opp", type: "text", maxlength: 300, placeholder: "Opposite", "aria-label": "Opposite of mistake " + (i + 1),
+      oninput: e => { s.draft[i].opp = e.target.value; },
+      onkeydown: e => { if (e.key === "Enter") e.preventDefault(); }
+    });
+    opp.value = m.opp;
+    const del = el("button", {
+      type: "button", class: "m-del", "aria-label": "Delete entry", title: "Delete",
+      onclick: () => { s.draft.splice(i, 1); renderEntries("mistake"); }
+    });
+    del.innerHTML = TRASH_SVG;
+    const handle = el("button", {
+      type: "button", class: "m-handle", "aria-label": "Drag to reorder", title: "Drag to reorder"
+    });
+    handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+    const row = el("li", { "data-i": i }, el("div", { class: "entry-row mk-edit-row" }, text, opp, handle, del));
+    handle.addEventListener("pointerdown", e => startEntryDrag(e, row, "mistake"));
+    list.append(row);
+    fitEntryInput(text);
+  });
+  updateRectifyButtons();
+}
+
+// The Rectify button is greyed out when it cannot be used: no mistakes yet, the list is being edited, or it is a past day.
+function updateRectifyButtons() {
+  const s = entryState.mistake;
+  const btn = $("#mistake-rectify");
+  btn.disabled = !s.items.length || s.editing || isLockedDay();
+  btn.setAttribute("aria-pressed", String(!!s.rectified));
+}
+
+// One button, two presses: the first strikes off every mistake and shows its opposite, the second brings them back.
+// The state is saved with the list, so it stays the same on every device.
+async function toggleMistakesRectified() {
+  const s = entryState.mistake;
+  if (isLockedDay() || s.editing || !s.items.length) return;
+  s.rectified = !s.rectified;
+  s.animateNext = s.rectified;   // play the strike and reveal once, on this press
+  if (s.rectified) s.openFor = viewKey;   // open the list, so the opposites can be seen
+  renderMistakes();
+  await saveEntries("mistake", s.items);
+}
+$("#mistake-rectify").addEventListener("click", toggleMistakesRectified);
 
 // Clicking anywhere in a closed or open list's area (not on its buttons or editor) opens or closes it.
 for (const kind of COLLAPSIBLE_KINDS) {
@@ -1037,7 +1166,7 @@ async function toggleEntryEdit(kind) {
   if (!entryState[kind].editing) {
     const s = entryState[kind];
     s.editing = true;
-    s.draft = s.items.slice();
+    s.draft = s.items.map(x => (typeof x === "object" && x !== null ? { ...x } : x));   // copies, so the saved list is not changed until Save
     renderEntries(kind);
     setEntryButton(kind);
     return;
@@ -1047,7 +1176,7 @@ async function toggleEntryEdit(kind) {
 
 async function finishEntryEdit(kind) {
   const s = entryState[kind];
-  const cleaned = cleanEntries(kind, s.draft);
+  const cleaned = kind === "mistake" ? cleanMistakes(s.draft) : cleanEntries(kind, s.draft);
   s.editing = false;
   s.items = cleaned;
   renderEntries(kind);
@@ -1059,8 +1188,10 @@ async function finishEntryEdit(kind) {
 async function addEntryFromInput(kind) {
   const input = els.entryInput[kind];
   if (isLockedDay()) { input.value = ""; return; }
-  const parts = cleanEntries(kind, [input.value]);
+  // A new mistake starts with no opposite; the opposite is written later with Edit.
+  const parts = kind === "mistake" ? cleanEntries(kind, [input.value]).map(text => ({ text, opp: "" })) : cleanEntries(kind, [input.value]);
   input.value = "";
+  if (input.tagName === "TEXTAREA") fitEntryInput(input);
   if (!parts.length) return;
   const s = entryState[kind];
   if (s.editing) {
@@ -1082,7 +1213,8 @@ async function saveEntries(kind, items) {
   // Affirmations are one list for all days. Gratitude and letting go are saved on the day's page.
   const shared = ENTRY_KINDS[kind].shared;
   const ref = shared ? sharedRef(user.uid, kind) : dayRef(user.uid, key);
-  const data = shared ? { items } : { [ENTRY_KINDS[kind].field]: items };
+  // Mistakes also keep whether they are struck off (Rectify), so it is the same on every device.
+  const data = shared ? { items, ...(kind === "mistake" ? { rectified: !!entryState.mistake.rectified } : {}) } : { [ENTRY_KINDS[kind].field]: items };
   try {
     await setDoc(ref, { ...data, updatedAt: serverTimestamp() }, { merge: true });
     setStatus("All changes saved");
@@ -2408,19 +2540,21 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.manag
 let starRatings = new Map();
 let starsMonth = null;
 
-// Jumps straight to the Top priorities box, below the sticky top bar.
-// It does not focus the input, so the phone keyboard does not pop up.
-function openPriorities() {
+// Jumps straight to a box (by its selector), below the sticky top bar, and closes the account menu.
+// It does not focus any input, so the phone keyboard does not pop up.
+function scrollToCard(selector) {
   els.userMenuPop.hidden = true;
   els.userMenuBtn.setAttribute("aria-expanded", "false");
-  const card = $("#priorities-card");
+  const card = $(selector);
   if (!card) return;
   const bar = document.querySelector(".topbar");
   const offset = (bar ? bar.offsetHeight : 0) + 12;
   window.scrollTo({ top: window.scrollY + card.getBoundingClientRect().top - offset, behavior: "smooth" });
 }
 
-els.openPriorities.addEventListener("click", openPriorities);
+els.openPriorities.addEventListener("click", () => scrollToCard("#priorities-card"));
+els.openReflection.addEventListener("click", () => scrollToCard("#reflection-card"));
+$("#open-mistakes").addEventListener("click", () => scrollToCard("#mistake-card"));
 
 function openStars() {
   if (!user) return;
@@ -3025,3 +3159,349 @@ renderSubmitState();
 renderAllEntries();
 renderBlueprint();
 renderToggleLabel();
+
+/* ==========================================================================
+   Goal timeline: tap "smart goal" in Top priorities. Each step is a date and what happens then.
+   Saved to the account, and matched to the goal by its priority text.
+   ========================================================================== */
+const goalTimelinesRef = uid => doc(db, "users", uid, "settings", "goalTimelines");
+let goalTimelines = [];          // [{ title, steps: [{ date, text, done }] }]
+let goalTitleOpen = null;        // the goal whose timeline is open (null = closed)
+let goalEditing = false;         // false: the timeline is fixed (only ticks). true: dates, text, move and delete show.
+
+// "January 12": the month in full, then the day. The year is not shown.
+function formatStepDate(key) {
+  if (!key) return "";
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+}
+
+// The pencil (edit) button: turns edit mode on and off. Off means the timeline is fixed.
+function toggleGoalEdit() {
+  goalEditing = !goalEditing;
+  setGoalEditing();
+  renderGoalSteps();
+}
+function setGoalEditing() {
+  els.goalTimeline.classList.toggle("is-editing", goalEditing);
+  const btn = $("#goal-edit-toggle");
+  btn.innerHTML = goalEditing ? CHECK_SVG : PENCIL_SVG;
+  btn.setAttribute("aria-label", goalEditing ? "Finish editing" : "Edit timeline");
+  btn.title = goalEditing ? "Finish editing" : "Edit timeline";
+}
+let goalTimelinesUnsub = null;
+
+// Steps without a date go last.
+const byStepDate = (a, b) => (a.date || "\uffff").localeCompare(b.date || "\uffff");
+const goalEntry = title => goalTimelines.find(g => g.title === title);
+const ensureGoal = title => {
+  let g = goalEntry(title);
+  if (!g) { g = { title, steps: [] }; goalTimelines.push(g); }
+  return g;
+};
+
+function startGoalTimelines() {
+  goalTimelinesUnsub = onSnapshot(goalTimelinesRef(user.uid), snap => {
+    const g = snap.data()?.goals;
+    goalTimelines = Array.isArray(g) ? g : [];
+    // Do not redraw under a finger that is typing in a step.
+    if (goalTitleOpen !== null && !els.goalTimeline.contains(document.activeElement)) renderGoalSteps();
+  }, () => {});
+}
+
+// Saves every goal that has steps. A goal with no steps left is removed from the account.
+function saveGoalTimelines() {
+  if (!user) return;
+  const goals = goalTimelines
+    .filter(g => g.steps.length)
+    .map(g => ({ title: g.title, steps: g.steps.slice().sort(byStepDate) }));
+  setDoc(goalTimelinesRef(user.uid), { goals, updatedAt: serverTimestamp() }, { merge: true })
+    .catch(err => toast("Could not save the timeline: " + err.message, 4000));
+}
+
+function openGoalTimeline(title) {
+  if (!user) return;
+  goalTitleOpen = title;
+  goalEditing = false;                // a timeline always opens fixed
+  setGoalEditing();
+  els.goalTimelineGoal.textContent = title;
+  els.goalTimeline.hidden = false;
+  document.body.style.overflow = "hidden";
+  renderGoalSteps();
+}
+
+function closeGoalTimeline() {
+  document.activeElement?.blur?.();   // a step still being typed in is saved first
+  els.goalTimeline.hidden = true;
+  goalTitleOpen = null;
+  goalEditing = false;
+  setGoalEditing();
+  document.body.style.overflow = "";
+}
+
+// With no steps, the pop-up shows one way to start (a finish date). With steps, it shows the timeline and progress.
+function renderGoalSteps() {
+  const steps = (goalEntry(goalTitleOpen)?.steps ?? []).slice().sort(byStepDate);
+  const nextStep = steps.find(s => !s.done);   // the first step not yet done is the one to focus on
+  els.goalSteps.innerHTML = "";
+  steps.forEach(step => els.goalSteps.append(goalStepRow(step, step === nextStep)));
+  els.goalSteps.hidden = steps.length === 0;
+  els.goalEmpty.hidden = steps.length > 0;
+  renderGoalProgress(steps);
+}
+
+// Leading or lagging: how many steps are done, compared with how many should be done by today.
+// Lagging: some steps have passed their date without being ticked. Leading: steps were ticked ahead of their dates.
+function goalStatus(steps) {
+  const total = steps.length;
+  const done = steps.filter(s => s.done).length;
+  const due = steps.filter(s => s.date && s.date <= today).length;
+  return { total, done, diff: done - due };
+}
+
+// "2 of 5 done" and whether you are on track, leading or lagging. The copy icon follows this (see copyGoalPrompt).
+function renderGoalProgress(steps) {
+  const { total, done, diff } = goalStatus(steps);
+  els.goalProgressBar.style.width = (total ? Math.round((done / total) * 100) : 0) + "%";
+  let label = total ? `${done} of ${total} done` : "No steps yet";
+  if (total) {
+    if (diff < 0) label += ` · Lagging by ${-diff} step${-diff === 1 ? "" : "s"}`;
+    else if (diff > 0) label += ` · Leading by ${diff} step${diff === 1 ? "" : "s"}`;
+    else label += " · On track";
+  }
+  els.goalProgressText.textContent = label;
+  els.goalProgressText.classList.toggle("is-lagging", diff < 0);
+  els.goalProgressText.classList.toggle("is-leading", diff > 0);
+  $("#goal-ai-copy").title = diff === 0 ? "Copy the prompt to make a timeline" : "Copy the prompt to re-plan from where I am";
+}
+
+// One step: a tick, the date and what happens, with its state shown as Next or Overdue.
+function goalStepRow(step, isNext) {
+  const overdue = !step.done && !!step.date && step.date < today;
+  const state = step.done ? "is-done" : overdue ? "is-overdue" : isNext ? "is-next" : "";
+  // Fixed view shows "January 12" as text. Edit mode shows the date box instead.
+  const dateLabel = el("span", { class: "tl-date-label" }, formatStepDate(step.date) || "No date");
+  const date = el("input", { class: "tl-date tl-edit-only tl-date-input", type: "date", "aria-label": "Step date",
+    onchange: e => { step.date = e.target.value; saveGoalTimelines(); renderGoalSteps(); } });
+  date.value = step.date || "";
+  const text = el("input", { class: "tl-text", type: "text", maxlength: 200, placeholder: "What happens on this date", "aria-label": "What happens",
+    readonly: !goalEditing,
+    onchange: e => { step.text = e.target.value.trim(); saveGoalTimelines(); } });
+  text.value = step.text || "";
+  const tick = el("button", { type: "button", class: "tl-tick", role: "checkbox", "aria-checked": String(!!step.done),
+    "aria-label": step.done ? "Mark as not done" : "Mark as done",
+    onclick: () => { step.done = !step.done; saveGoalTimelines(); renderGoalSteps(); } });
+  tick.innerHTML = CHECK_SVG;
+  const del = el("button", { type: "button", class: "tl-del tl-edit-only", "aria-label": "Delete step", title: "Delete",
+    onclick: () => {
+      const g = goalEntry(goalTitleOpen);
+      if (g) g.steps = g.steps.filter(s => s !== step);
+      saveGoalTimelines();
+      renderGoalSteps();
+    } });
+  del.innerHTML = TRASH_SVG;
+
+  // Move from here: this step moves to a new date, and every later step moves by the same number of days.
+  const shiftPanel = el("div", { class: "tl-shift", hidden: true });
+  const shiftDate = el("input", { class: "tl-date tl-shift-date", type: "date", "aria-label": "New date for this step" });
+  shiftDate.value = step.date || "";
+  const shiftApply = el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => {
+      if (!step.date || !shiftDate.value) { toast("Pick a new date for this step.", 2600); return; }
+      const delta = daysBetween(step.date, shiftDate.value);
+      const g = goalEntry(goalTitleOpen);
+      if (!g || !delta) { shiftPanel.hidden = true; return; }
+      const sorted = g.steps.slice().sort(byStepDate);
+      const later = sorted.slice(sorted.indexOf(step));
+      later.forEach(s => { if (s.date) s.date = addDays(s.date, delta); });
+      saveGoalTimelines();
+      renderGoalSteps();
+      toast(`Moved ${later.length} step${later.length === 1 ? "" : "s"}.`, 2400);
+    } }, "Move steps");
+  const shiftCancel = el("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { shiftPanel.hidden = true; } }, "Cancel");
+  shiftPanel.append(el("p", { class: "tl-shift-help" }, "This step and every step after it move by the same number of days."), shiftDate, el("div", { class: "tl-shift-actions" }, shiftApply, shiftCancel));
+  const shiftBtn = el("button", { type: "button", class: "tl-action tl-edit-only", "aria-expanded": "false", onclick: () => {
+      shiftPanel.hidden = !shiftPanel.hidden;
+      shiftBtn.setAttribute("aria-expanded", String(!shiftPanel.hidden));
+    } }, "Move from here");
+  if (!step.date) shiftBtn.disabled = true;
+
+  const meta = el("div", { class: "tl-meta" }, dateLabel, date,
+    state === "is-next" ? el("span", { class: "tl-chip" }, "Next") : null,
+    state === "is-overdue" ? el("span", { class: "tl-chip is-overdue" }, "Overdue") : null);
+
+  return el("li", { class: `tl-step ${state}` },
+    el("span", { class: "tl-node", "aria-hidden": "true" }),
+    el("div", { class: "tl-body" }, meta, text, el("div", { class: "tl-actions tl-edit-only" }, shiftBtn, del)),
+    tick, shiftPanel);
+}
+
+function addGoalStep() {
+  if (goalTitleOpen === null) return;
+  ensureGoal(goalTitleOpen).steps.push({ date: "", text: "", done: false });
+  saveGoalTimelines();
+  renderGoalSteps();
+  els.goalSteps.querySelector(".tl-step:last-child .tl-text")?.focus();
+}
+
+// Helps build a timeline: five steps spread evenly from today to the finish date. Each one can be reworded or moved.
+function suggestGoalSteps() {
+  const finish = $("#goal-deadline").value;
+  if (!finish) { toast("Pick a finish date first.", 2600); return; }
+  const days = daysBetween(today, finish);
+  if (days < 1) { toast("Pick a finish date after today.", 2600); return; }
+  const plan = [
+    "Start: take the first small action",
+    "Quarter way: check progress and adjust",
+    "Halfway: review what is working",
+    "Three quarters: push to finish",
+    "Finish: the goal is done"
+  ];
+  const g = ensureGoal(goalTitleOpen);
+  plan.forEach((text, i) => g.steps.push({ date: addDays(today, Math.round((days * i) / (plan.length - 1))), text, done: false }));
+  saveGoalTimelines();
+  renderGoalSteps();
+}
+
+// Reads steps pasted from an AI: one per line, the date first, then what happens. Lines without a readable date are kept with no date.
+const MONTH_NUMBER = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const pad2 = n => String(n).padStart(2, "0");
+function parseStepLine(line) {
+  const src = line.trim();
+  if (!src) return null;
+  let date = "", m, match = null;
+  if ((m = src.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/))) { date = `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`; match = m[0]; }
+  else if ((m = src.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/))) { date = `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`; match = m[0]; }   // day/month/year
+  else if ((m = src.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,})\.?,?\s+(\d{4})\b/)) && MONTH_NUMBER[m[2].slice(0, 3).toLowerCase()]) {
+    date = `${m[3]}-${pad2(MONTH_NUMBER[m[2].slice(0, 3).toLowerCase()])}-${pad2(m[1])}`; match = m[0];
+  }
+  else if ((m = src.match(/\b([A-Za-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/)) && MONTH_NUMBER[m[1].slice(0, 3).toLowerCase()]) {
+    date = `${m[3]}-${pad2(MONTH_NUMBER[m[1].slice(0, 3).toLowerCase()])}-${pad2(m[2])}`; match = m[0];
+  }
+  // The text is what is left after the date, without the dash or colon that follows it.
+  const rest = (match ? src.replace(match, "") : src).replace(/^[\s\-–—:|,.)]+/, "").replace(/\s+/g, " ").trim();
+  if (!date && !rest) return null;
+  return { date, text: rest.slice(0, 200), done: false };
+}
+
+// Add: the pasted steps are added to the timeline. Replace: only the steps not yet done are replaced; done steps stay.
+function addPastedSteps(replaceUnfinished = false) {
+  if (goalTitleOpen === null) return;
+  const box = $("#goal-paste");
+  const steps = box.value.split(/\r?\n/).map(parseStepLine).filter(Boolean);
+  if (!steps.length) { toast("Paste at least one line first.", 2600); return; }
+  const g = ensureGoal(goalTitleOpen);
+  if (replaceUnfinished) g.steps = g.steps.filter(s => s.done);
+  g.steps.push(...steps);
+  box.value = "";
+  $("#goal-paste").closest("details").open = false;
+  saveGoalTimelines();
+  renderGoalSteps();
+  toast(replaceUnfinished ? "Unfinished steps replaced." : `${steps.length} step${steps.length === 1 ? "" : "s"} added.`, 2200);
+}
+
+// Start over: removes every step of this goal, after a confirmation. The goal can then get a new timeline.
+function startOverGoal() {
+  const g = goalEntry(goalTitleOpen);
+  if (g) g.steps = [];
+  $("#goal-confirm").hidden = true;
+  saveGoalTimelines();
+  renderGoalSteps();
+  toast("Timeline deleted. You can start a new one.", 2600);
+}
+
+// The prompt to copy into an AI. It asks for lines in exactly the format the app reads (date first, then the step).
+function goalAiPrompt(goal) {
+  const finish = "";
+  return [
+    `Make me a timeline for this goal: "${goal}"`,
+    `Today is ${today}. ${finish ? `I want to finish by ${finish}.` : "Choose a sensible finish date for it."}`,
+    "",
+    "Reply with only the timeline, one step per line, in this exact format:",
+    "YYYY-MM-DD - what happens on that date",
+    "",
+    "Rules:",
+    "- 6 to 10 steps, evenly spaced from today to the finish date.",
+    "- The first step is a small action I can start today.",
+    "- Each step is one short line, in plain English.",
+    "- The last step is the finish.",
+    "- No headings, no numbering, no bullets, no extra text.",
+    "",
+    "Example:",
+    "2027-01-15 - Finish module 1 of the course",
+    "2027-02-15 - Hold a 10 minute conversation"
+  ].join("\n");
+}
+
+// The re-plan prompt, used when you are leading or lagging. It lists what is done and what is still to do.
+function goalReplanPrompt(goal, steps) {
+  const { diff } = goalStatus(steps);
+  const n = Math.abs(diff);
+  const sorted = steps.slice().sort(byStepDate);
+  const line = s => `- ${s.date || "no date"} - ${s.text || "(no wording)"}`;
+  const doneLines = sorted.filter(s => s.done).map(line);
+  const todoLines = sorted.filter(s => !s.done).map(s => line(s) + (s.date && s.date < today ? " (date passed, not done)" : ""));
+  const finish = sorted.map(s => s.date).filter(Boolean).pop() || "a date you choose";
+  return [
+    `Re-plan this goal: "${goal}"`,
+    `Today is ${today}. I want to finish by ${finish}.`,
+    diff < 0 ? `I am lagging by ${n} step${n === 1 ? "" : "s"}.` : `I am leading by ${n} step${n === 1 ? "" : "s"}.`,
+    "",
+    "Steps I have done:",
+    ...(doneLines.length ? doneLines : ["- none yet"]),
+    "",
+    "Steps still to do:",
+    ...(todoLines.length ? todoLines : ["- none"]),
+    "",
+    "Reply with only the new steps for what is still to do, one per line, in this exact format:",
+    "YYYY-MM-DD - what happens on that date",
+    "",
+    "Rules:",
+    "- Do not repeat the steps I have done.",
+    diff < 0
+      ? "- I am behind, so make the next steps smaller and realistic, so I can catch up without giving up."
+      : "- I am ahead, so you may add a stretching step where it makes sense.",
+    "- Space the steps evenly from today to the finish date.",
+    "- 3 to 8 steps.",
+    "- No headings, no numbering, no bullets, no extra text.",
+    "",
+    "Example:",
+    "2027-03-01 - Book the first conversation session",
+    "2027-04-01 - Hold a 15 minute conversation"
+  ].join("\n");
+}
+
+// Copies the prompt for where you are: a new timeline when on track, a re-plan when leading or lagging.
+// The icon briefly changes to a tick to confirm.
+async function copyGoalPrompt() {
+  if (goalTitleOpen === null) return;
+  const btn = $("#goal-ai-copy");
+  const steps = goalEntry(goalTitleOpen)?.steps ?? [];
+  const useReplan = steps.length > 0 && goalStatus(steps).diff !== 0;
+  const prompt = useReplan ? goalReplanPrompt(goalTitleOpen, steps) : goalAiPrompt(goalTitleOpen);
+  try {
+    await navigator.clipboard.writeText(prompt);
+    btn.classList.add("is-copied");
+    clearTimeout(btn._copiedTimer);
+    btn._copiedTimer = setTimeout(() => btn.classList.remove("is-copied"), 1600);
+  } catch {
+    toast("Could not copy. Please try again.", 2600);
+  }
+}
+
+els.goalTimelineGoal = $("#goal-timeline-goal");
+els.goalTimeline = $("#goal-timeline");
+els.goalSteps = $("#goal-steps");
+els.goalEmpty = $("#goal-empty");
+els.goalProgressBar = $("#goal-progress-bar");
+els.goalProgressText = $("#goal-progress-text");
+$("#goal-add-step").addEventListener("click", addGoalStep);
+$("#goal-ai-copy").addEventListener("click", copyGoalPrompt);
+$("#goal-edit-toggle").addEventListener("click", toggleGoalEdit);
+$("#goal-empty-add").addEventListener("click", addGoalStep);
+$("#goal-paste-add").addEventListener("click", () => addPastedSteps(false));
+$("#goal-paste-replace").addEventListener("click", () => addPastedSteps(true));
+$("#goal-reset").addEventListener("click", () => { $("#goal-confirm").hidden = false; });
+$("#goal-reset-no").addEventListener("click", () => { $("#goal-confirm").hidden = true; });
+$("#goal-reset-yes").addEventListener("click", startOverGoal);
+els.goalTimeline.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeGoalTimeline));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && goalTitleOpen !== null) closeGoalTimeline(); });
