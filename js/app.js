@@ -277,6 +277,7 @@ const els = {
   prioQuickSort: $("#prio-quick-sort"),
   managerQuickSort: $("#manager-quick-sort"),
   dayLockNote: $("#day-lock-note"),
+  openPriorities: $("#open-priorities"),
   openStars: $("#open-stars"),
   stars: $("#stars"),
   starsDone: $("#stars-done"),
@@ -943,6 +944,20 @@ const LEFT_ALIGNED_KINDS = new Set(["why", "affirmation", "pray", "imprint", "li
 // Mistakes, when closed, show every entry as a one-line preview, clipped to the box's height on laptops.
 const PREVIEW_ALL_KINDS = new Set(["mistake"]);
 const JUSTIFIED_KINDS = new Set(Object.keys(ENTRY_KINDS).filter(k => !LEFT_ALIGNED_KINDS.has(k)));
+// Returns the text with every "smart goal" or "smart code" (any capitals, any spacing) wrapped in a highlight.
+// Only that phrase is wrapped; the rest of the text stays plain.
+function highlightSmartCode(text) {
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const m of String(text).matchAll(/smart\s+(goal|code)/gi)) {
+    if (m.index > last) frag.append(text.slice(last, m.index));
+    frag.append(el("mark", { class: "smart-code-hl", text: m[0] }));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) frag.append(text.slice(last));
+  return frag;
+}
+
 function renderEntries(kind) {
   const s = entryState[kind];
   const list = els.entryList[kind];
@@ -960,7 +975,8 @@ function renderEntries(kind) {
       list.append(el("li", { text, class: "is-preview" }));
       return;
     }
-    const li = el("li", { text });
+    // Today's priorities: "smart code" is highlighted. Other boxes keep plain text.
+    const li = kind === "priorities" ? el("li", {}, highlightSmartCode(text)) : el("li", { text });
     // Entries are laid out line by line (justified).
     if (JUSTIFIED_KINDS.has(kind)) { li.dataset.src = text; list.append(li); queueLayout(list); return; }
     list.append(li);
@@ -2391,6 +2407,20 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !els.manag
 // Rated days as "yyyy-mm-dd" -> rating key, and the month the calendar is showing ({y, m}, m from 0).
 let starRatings = new Map();
 let starsMonth = null;
+
+// Jumps straight to the Top priorities box, below the sticky top bar.
+// It does not focus the input, so the phone keyboard does not pop up.
+function openPriorities() {
+  els.userMenuPop.hidden = true;
+  els.userMenuBtn.setAttribute("aria-expanded", "false");
+  const card = $("#priorities-card");
+  if (!card) return;
+  const bar = document.querySelector(".topbar");
+  const offset = (bar ? bar.offsetHeight : 0) + 12;
+  window.scrollTo({ top: window.scrollY + card.getBoundingClientRect().top - offset, behavior: "smooth" });
+}
+
+els.openPriorities.addEventListener("click", openPriorities);
 
 function openStars() {
   if (!user) return;

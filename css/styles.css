@@ -1238,6 +1238,19 @@ body:has(.modal:not([hidden])) .abyss * { animation-play-state: paused; }
   list-style: none;
 }
 .numbered-list.star-list li::marker { content: ""; }
+
+/* "SMART GOAL" / "smart code" in a priority: option 46 (sunset gradient) from smart-goal-styles.html.
+   Aqua to magenta gradient text, no background, no border, no animation. */
+.smart-code-hl {
+  font-weight: 700;
+  background: linear-gradient(90deg, #00BBF9, #F15BB5);   /* also turns off the browser's yellow <mark> default */
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  padding: 0;
+  border-radius: 0;
+}
 .numbered-list.star-list li::before {
   content: "\2726";   /* four-pointed star */
   position: absolute;
